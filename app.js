@@ -273,14 +273,32 @@ function bounce(dir) {
 /* Gestes : glisser vers la droite = page suivante (sens de lecture arabe) */
 function setupGestures() {
   const rd = $('#reader'), t = $('#track');
-  let st = null, drag = false;
+  let st = null, drag = false, lp = null, longDone = false, pressed = [];
+  const unpress = () => { pressed.forEach(w => w.classList.remove('press')); pressed = []; };
+  const cancelLong = () => { clearTimeout(lp); lp = null; unpress(); };
   rd.addEventListener('pointerdown', e => {
     if (e.button > 0 || animating) return;
-    st = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; drag = false;
+    st = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; drag = false; longDone = false;
+    const w = e.target.closest?.('.w');
+    if (w) {
+      // Appui long sur un verset : ouvre le panneau (marque-page, traduction, tafsir…)
+      const k = w.dataset.k;
+      setTimeout(() => { if (st && !drag && lp) { pressed = $$(`#track .w[data-k="${k}"]`); pressed.forEach(x => x.classList.add('press')); } }, 140);
+      lp = setTimeout(() => {
+        lp = null; unpress();
+        if (!st || drag) return;
+        longDone = true;
+        try { navigator.vibrate?.(12); } catch { /* */ }
+        const [s, a] = k.split(':').map(Number);
+        openVerse(s, a, +w.dataset.i);
+      }, 450);
+    }
   });
+  rd.addEventListener('contextmenu', e => e.preventDefault());
   rd.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
     const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (lp && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) cancelLong();
     if (!drag && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { drag = true; try { rd.setPointerCapture(st.id); } catch { /* */ } }
     if (drag) {
       const nu = R.cur + (dx > 0 ? 1 : -1);
@@ -291,6 +309,8 @@ function setupGestures() {
   const end = e => {
     if (!st || e.pointerId !== st.id) return;
     const dx = e.clientX - st.x, dy = e.clientY - st.y, dt = Date.now() - st.t;
+    cancelLong();
+    if (longDone) { st = null; drag = false; longDone = false; return; }
     if (drag) {
       const fast = Math.abs(dx) / dt > 0.5;
       if (Math.abs(dx) > R.W * 0.18 || (fast && Math.abs(dx) > 30)) step(dx > 0 ? 1 : -1);
@@ -302,6 +322,7 @@ function setupGestures() {
   };
   rd.addEventListener('pointerup', end);
   rd.addEventListener('pointercancel', e => {
+    cancelLong();
     if (st && drag) { t.classList.add('anim'); t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }
     st = null; drag = false;
   });
@@ -315,12 +336,9 @@ function setupGestures() {
     if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) step(e.deltaX < 0 ? 1 : -1);
   }, { passive: true });
 }
-function tap(e) {
-  const w = document.elementFromPoint(e.clientX, e.clientY)?.closest('.w');
-  if (w) {
-    const [s, a] = w.dataset.k.split(':').map(Number);
-    openVerse(s, a, +w.dataset.i);
-  } else if (!$('#sheet').hidden) closeSheet();
+// Toucher court : affiche ou masque la barre du haut (et ferme le panneau du verset s'il est ouvert)
+function tap() {
+  if (!$('#sheet').hidden) closeSheet();
   else document.body.classList.toggle('chrome-off');
 }
 function paintMarks() {
