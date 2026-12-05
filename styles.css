@@ -120,19 +120,24 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .vmenu { position: fixed; z-index: 50; background: var(--card); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow);
   border: 1px solid var(--line); padding: 12px 12px 8px; animation: pop .16s ease; }
 @keyframes pop { from { opacity: 0; transform: scale(.96); } }
-.vm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
-.vm-head b { font-size: 15px; } .vm-head small { color: var(--muted); font-size: 12px; }
-.vm-colors { display: flex; gap: 12px; justify-content: center; padding: 4px 0 10px; }
-.vm-colors button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); }
-.vm-colors button.on { box-shadow: 0 0 0 2.5px var(--ink); }
-.vm-colors .vm-x { background: var(--page); display: grid; place-items: center; }
-.vm-colors .vm-x svg { width: 16px; height: 16px; }
-.vm-tr { font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--page); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
-  max-height: 7.6em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; cursor: pointer; }
-.vm-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.vm-acts button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 12px; font-size: 12.5px; }
-.vm-acts button:hover { background: var(--accent-soft); }
-.vm-acts button.on { color: var(--accent); } .vm-acts button.on svg { fill: currentColor; }
+.vm-head { display: flex; align-items: center; gap: 4px; padding: 0 2px 10px; }
+.vm-head > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vm-head b { font-size: 17px; } .vm-head small { color: var(--muted); font-size: 12px; }
+.vm-head .ib { color: var(--accent); } .vm-head .ib.on svg { fill: currentColor; }
+.vm-card { background: var(--page); border-radius: 16px; padding: 4px; margin-bottom: 10px; }
+.vm-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 12px; border-radius: 12px; text-align: left; }
+.vm-row:hover, .vm-row:active { background: var(--accent-soft); }
+.vm-row > svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.vm-row svg.bmi { width: 24px; height: 24px; }
+.vm-row svg.bmi path { stroke-linejoin: round; }
+.vm-row span { display: flex; flex-direction: column; min-width: 0; }
+.vm-row b { font-size: 15.5px; font-weight: 600; } .vm-row small { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.vm-colors { display: flex; gap: 14px; justify-content: flex-end; padding: 6px 10px 12px; }
+.vm-colors button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--page); box-shadow: 0 0 0 1px var(--line); }
+/* Smartphone : menu en bas de l'écran (comme Ayah) */
+.vmenu.bottom { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 22px 22px 0 0; border-bottom: 0;
+  padding: 14px 14px calc(6px + env(safe-area-inset-bottom)); animation: up .22s ease; max-height: 85vh; overflow-y: auto; }
+@keyframes up { from { transform: translateY(40%); opacity: 0; } }
 
 /* ───────── Fonds ───────── */
 .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.32); z-index: 40; }

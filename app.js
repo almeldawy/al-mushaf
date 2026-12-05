@@ -494,32 +494,46 @@ function openVerse(s, a, wi = 0) {
   if (w && !curPages().includes(w[0].p) && !curPages().includes(w[w.length - 1].p)) goPage(w[0].p);
   renderTab();
 }
-/* Menu du verset (appui long), comme dans Ayah */
+/* Menu du verset (appui long), comme dans Ayah : sur smartphone il monte du bas de l'écran, à portée du pouce */
+const BM_ICON = c => `<svg class="bmi" viewBox="0 0 24 24" style="color:${c}"><path d="M6 3h12v18l-6-4.5L6 21z" fill="currentColor"/></svg>`;
+function markWhere(b) {
+  const [s, a] = b.k.split(':').map(Number);
+  const w = WORDS.get(b.k);
+  return `${surah(s).tr} ${a} · page ${w ? w[0].p : surah(s).p}`;
+}
 function openMenu(s, a, wi = 0) {
   Object.assign(V, { key: s + ':' + a, s, a, wi });
   highlight(V.key);
   const su = surah(s), m = $('#vmenu');
-  const b = store.get('vbm', []).find(x => x.k === V.key);
+  const all = store.get('vbm', []);
+  const b = all.find(x => x.k === V.key);
   const star = store.get('stars', []).some(x => x.k === V.key);
-  m.innerHTML = `<div class="vm-head"><b>${esc(su.tr)} · ${a}</b><small>${esc(su.fr)} · ${s}:${a}</small></div>
-    <div class="vm-colors">${COLORS.map(c => `<button data-mc="${c}" style="background:${c}" class="${b && b.c === c ? 'on' : ''}" aria-label="Marque-page ${COLOR_NAMES[c]}"></button>`).join('')}
-      ${b ? '<button data-mc="" class="vm-x" aria-label="Retirer le marque-page"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>
-    <div class="vm-tr" data-mt="trad">…</div>
-    <div class="vm-acts">
-      <button data-mt="mots"><svg viewBox="0 0 24 24"><path d="M4 6h7M4 12h7M4 18h7M14 6h6M14 12h6M14 18h6"/></svg><span>Mot à mot</span></button>
-      <button data-mt="trad"><svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 17h5"/></svg><span>Traduction</span></button>
-      <button data-mt="tafsir"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Tafsir</span></button>
-      <button data-ma="star" class="${star ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/></svg><span>Favori</span></button>
-      <button data-ma="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copier</span></button>
-      <button data-ma="share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button>
+  // Ligne principale : la couleur du verset s'il est marqué, sinon la dernière couleur utilisée
+  const c0 = b ? b.c : store.get('lastColor', COLORS[2]);
+  const other = all.find(x => x.c === c0 && x.k !== V.key);
+  const main = b
+    ? `<button class="vm-row" data-mc=""> ${BM_ICON(c0)}<span><b>Marque-page ${COLOR_NAMES[c0].toLowerCase()}</b><small>Sur ce verset · toucher pour le retirer</small></span></button>`
+    : `<button class="vm-row" data-mc="${c0}"> ${BM_ICON(c0)}<span><b>Marque-page ${COLOR_NAMES[c0].toLowerCase()}</b><small>${other ? esc(markWhere(other)) + ' → ici' : 'Libre'}</small></span></button>`;
+  m.innerHTML = `<div class="vm-head"><div><b>${esc(su.tr)} : ${a}</b><small>${esc(su.fr)} · ${s}:${a}</small></div>
+      <button class="ib ${star ? 'on' : ''}" data-ma="star" aria-label="Favori"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/></svg></button>
+      <button class="ib" data-ma="share" aria-label="Partager"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></div>
+    <div class="vm-card">${main}
+      <button class="vm-row" data-more><svg class="bmi" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span><b>Autre marque-page…</b></span></button>
+      <div class="vm-colors" hidden>${COLORS.filter(c => c !== c0).map(c => { const o = all.find(x => x.c === c); return `<button data-mc="${c}" style="background:${c}" aria-label="Marque-page ${COLOR_NAMES[c]}"${o ? ` title="${esc(markWhere(o))}"` : ''}></button>`; }).join('')}</div></div>
+    <div class="vm-card">
+      <button class="vm-row" data-mt="mots"><svg viewBox="0 0 24 24"><path d="M4 6h7M4 12h7M4 18h7M14 6h6M14 12h6M14 18h6"/></svg><span><b>Mot à mot</b></span></button>
+      <button class="vm-row" data-mt="trad"><svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 17h5"/></svg><span><b>Traduction</b></span></button>
+      <button class="vm-row" data-mt="tafsir"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span><b>Tafsir</b></span></button>
+      <button class="vm-row" data-ma="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span><b>Copier</b></span></button>
     </div>`;
   m.hidden = false; ovOpen();
   placeMenu();
-  loadTrad(S.trad).then(tr => { if (V.key === s + ':' + a && !m.hidden) { $('.vm-tr', m).textContent = tr[vIndex(s, a)]; placeMenu(); } })
-    .catch(() => { $('.vm-tr', m).remove(); });
 }
+const phoneMenu = () => innerWidth < 600;
 function placeMenu() {
   const m = $('#vmenu'); if (m.hidden) return;
+  m.classList.toggle('bottom', phoneMenu());
+  if (phoneMenu()) { m.style.width = m.style.left = m.style.top = ''; return; }
   const ws = $$(`#track .w[data-k="${V.key}"]`).map(w => w.getBoundingClientRect()).filter(r => r.right > 0 && r.left < innerWidth && r.width);
   const mw = Math.min(innerWidth - 16, 380); m.style.width = mw + 'px';
   const mh = m.offsetHeight;
@@ -543,8 +557,9 @@ function setupMenu() {
   $('#vmenu').addEventListener('click', async e => {
     const b = e.target.closest('button,[data-mt]'); if (!b) return;
     const { s, a, wi } = V;
+    if (b.dataset.more !== undefined) { const c = $('.vm-colors', $('#vmenu')); c.hidden = !c.hidden; placeMenu(); return; }
     if (b.dataset.mc !== undefined) {
-      setVerseMark(V.key, b.dataset.mc && !b.classList.contains('on') ? b.dataset.mc : null);
+      setVerseMark(V.key, b.dataset.mc || null);
       closeMenu();
       return;
     }
