@@ -261,7 +261,7 @@ function step(dir) {
   t.style.transform = `translateX(${dir * R.W}px)`;
   setTimeout(() => {
     t.classList.remove('anim'); t.style.transform = '';
-    R.cur = nu; renderSlots(); animating = false;
+    closeMenu(); R.cur = nu; renderSlots(); animating = false;
     document.body.classList.add('chrome-off');
   }, 290);
 }
@@ -290,7 +290,7 @@ function setupGestures() {
         longDone = true;
         try { navigator.vibrate?.(12); } catch { /* */ }
         const [s, a] = k.split(':').map(Number);
-        openVerse(s, a, +w.dataset.i);
+        openMenu(s, a, +w.dataset.i);
       }, 450);
     }
   });
@@ -330,7 +330,7 @@ function setupGestures() {
     if (e.target.closest('input,textarea') || !$('#panel').hidden || !$('#dialog').hidden) return;
     if (e.key === 'ArrowLeft') step(1);
     else if (e.key === 'ArrowRight') step(-1);
-    else if (e.key === 'Escape') closeSheet();
+    else if (e.key === 'Escape') { closeMenu(); closeSheet(); }
   });
   rd.addEventListener('wheel', e => {
     if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) step(e.deltaX < 0 ? 1 : -1);
@@ -338,7 +338,8 @@ function setupGestures() {
 }
 // Toucher court : affiche ou masque la barre du haut (et ferme le panneau du verset s'il est ouvert)
 function tap() {
-  if (!$('#sheet').hidden) closeSheet();
+  if (!$('#vmenu').hidden) closeMenu();
+  else if (!$('#sheet').hidden) closeSheet();
   else document.body.classList.toggle('chrome-off');
 }
 function paintMarks() {
@@ -370,6 +371,77 @@ function openVerse(s, a, wi = 0) {
   const w = WORDS.get(V.key);
   if (w && !curPages().includes(w[0].p) && !curPages().includes(w[w.length - 1].p)) goPage(w[0].p);
   renderTab();
+}
+/* Menu du verset (appui long), comme dans Ayah */
+function openMenu(s, a, wi = 0) {
+  Object.assign(V, { key: s + ':' + a, s, a, wi });
+  highlight(V.key);
+  const su = surah(s), m = $('#vmenu');
+  const b = store.get('vbm', []).find(x => x.k === V.key);
+  const star = store.get('stars', []).some(x => x.k === V.key);
+  m.innerHTML = `<div class="vm-head"><b>${esc(su.tr)} · ${a}</b><small>${esc(su.fr)} · ${s}:${a}</small></div>
+    <div class="vm-colors">${COLORS.map(c => `<button data-mc="${c}" style="background:${c}" class="${b && b.c === c ? 'on' : ''}" aria-label="Marque-page ${COLOR_NAMES[c]}"></button>`).join('')}
+      ${b ? '<button data-mc="" class="vm-x" aria-label="Retirer le marque-page"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>
+    <div class="vm-tr" data-mt="trad">…</div>
+    <div class="vm-acts">
+      <button data-mt="mots"><svg viewBox="0 0 24 24"><path d="M4 6h7M4 12h7M4 18h7M14 6h6M14 12h6M14 18h6"/></svg><span>Mot à mot</span></button>
+      <button data-mt="trad"><svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 17h5"/></svg><span>Traduction</span></button>
+      <button data-mt="tafsir"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span>Tafsir</span></button>
+      <button data-ma="star" class="${star ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/></svg><span>Favori</span></button>
+      <button data-ma="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copier</span></button>
+      <button data-ma="share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button>
+    </div>`;
+  m.hidden = false;
+  placeMenu();
+  loadTrad(S.trad).then(tr => { if (V.key === s + ':' + a && !m.hidden) { $('.vm-tr', m).textContent = tr[vIndex(s, a)]; placeMenu(); } })
+    .catch(() => { $('.vm-tr', m).remove(); });
+}
+function placeMenu() {
+  const m = $('#vmenu'); if (m.hidden) return;
+  const ws = $$(`#track .w[data-k="${V.key}"]`).map(w => w.getBoundingClientRect()).filter(r => r.right > 0 && r.left < innerWidth && r.width);
+  const mw = Math.min(innerWidth - 16, 380); m.style.width = mw + 'px';
+  const mh = m.offsetHeight;
+  let top = innerHeight / 2 - mh / 2, left = (innerWidth - mw) / 2;
+  if (ws.length) {
+    const t = Math.min(...ws.map(r => r.top)), bt = Math.max(...ws.map(r => r.bottom));
+    const cx = (Math.min(...ws.map(r => r.left)) + Math.max(...ws.map(r => r.right))) / 2;
+    left = Math.max(8, Math.min(innerWidth - mw - 8, cx - mw / 2));
+    if (bt + 8 + mh < innerHeight - 8) top = bt + 8;
+    else if (t - 8 - mh > 8) top = t - 8 - mh;
+    else top = Math.max(8, innerHeight - mh - 8);
+  }
+  m.style.top = top + 'px'; m.style.left = left + 'px';
+}
+function closeMenu(keepSel) {
+  $('#vmenu').hidden = true;
+  if (!keepSel) { V.key = null; highlight(null); }
+}
+function setupMenu() {
+  $('#vmenu').addEventListener('click', async e => {
+    const b = e.target.closest('button,[data-mt]'); if (!b) return;
+    const { s, a, wi } = V;
+    if (b.dataset.mc !== undefined) {
+      let all = store.get('vbm', []).filter(x => x.k !== V.key);
+      if (b.dataset.mc && !b.classList.contains('on')) { all.unshift({ k: V.key, c: b.dataset.mc, t: Date.now() }); store.set('lastColor', b.dataset.mc); toast('Verset marqué en ' + COLOR_NAMES[b.dataset.mc].toLowerCase()); }
+      else toast('Marque-page retiré');
+      store.set('vbm', all); paintMarks(); closeMenu();
+      return;
+    }
+    if (b.dataset.mt) { closeMenu(true); V.tab = b.dataset.mt; openVerse(s, a, wi); return; }
+    if (b.dataset.ma === 'star') {
+      let st = store.get('stars', []);
+      if (st.some(x => x.k === V.key)) { st = st.filter(x => x.k !== V.key); toast('Retiré des favoris'); }
+      else { st.unshift({ k: V.key, t: Date.now() }); toast('Ajouté aux favoris'); }
+      store.set('stars', st); closeMenu(); return;
+    }
+    if (b.dataset.ma === 'copy') { await copyText(await verseText()); closeMenu(); return; }
+    if (b.dataset.ma === 'share') {
+      const t = await verseText();
+      if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* annulé */ } } else copyText(t);
+      closeMenu();
+    }
+  });
+  window.addEventListener('resize', placeMenu);
 }
 function markChip() {
   const b = store.get('vbm', []).find(x => x.k === V.key);
@@ -963,7 +1035,7 @@ async function init() {
   }
   META.surahs.forEach((su, i) => { VOFF[i + 1] = VOFF[i] + su.v; });
   buildWords();
-  setupUI(); setupSheet(); setupGestures();
+  setupUI(); setupSheet(); setupMenu(); setupGestures();
   measure();
   const hash = location.hash.match(/^#(\d{1,3}):(\d{1,3})$/);
   if (hash) goVerse(+hash[1], +hash[2]);
