@@ -343,6 +343,9 @@ function setupGestures() {
   rd.addEventListener('touchend', e => { if (!drag && e.cancelable) e.preventDefault(); }, { passive: false });
   rd.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
+    // Souris relâchée hors de la page (sur le menu, par ex.) : le geste est terminé
+    if (e.pointerType === 'mouse' && !e.buttons) { cancelLong(); st = null; drag = false; longDone = false; t.style.transform = ''; return; }
+    if (longDone) return;   // après l'appui long, le menu est ouvert : la page ne suit plus le pointeur
     const dx = e.clientX - st.x, dy = e.clientY - st.y;
     if (lp && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) cancelLong();
     if (!drag && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { drag = true; try { rd.setPointerCapture(st.id); } catch { /* */ } }
@@ -366,7 +369,7 @@ function setupGestures() {
     }
     st = null; drag = false;
   };
-  rd.addEventListener('pointerup', end);
+  window.addEventListener('pointerup', end);   // aussi quand le bouton est relâché au-dessus du menu
   rd.addEventListener('pointercancel', e => {
     cancelLong();
     if (st && drag) { t.classList.add('anim'); t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }
