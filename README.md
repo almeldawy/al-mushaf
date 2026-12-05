@@ -16,7 +16,7 @@ Pour publier une nouvelle version de l'appli, augmenter le numéro `qa-shell-vN`
 
 ## Sources
 
-- Texte : Mushaf de Médine 1441 H, polices QCF4 du Complexe du Roi Fahd pour l'impression du Noble Coran (version de police d'Ahmad ElGharib). Les polices ne sont pas copiées dans ce dépôt : l'appli les charge depuis le CDN public du paquet quran-qcf4 (github.com/MohamadHajjRabee/quran-qcf4) et les garde sur l'appareil. Données des pages : quran-qcf4 (licence MIT).
+- Texte : Mushaf de Médine 1441 H, polices QCF4 du Complexe du Roi Fahd pour l'impression du Noble Coran (version de police d'Ahmad ElGharib). Les polices ne sont pas copiées dans ce dépôt : l'appli les charge depuis le CDN public jsDelivr (secours : unpkg) du paquet quran-qcf4 (github.com/MohamadHajjRabee/quran-qcf4) et les garde sur l'appareil. Données des pages : quran-qcf4 (licence MIT).
 - Mot à mot : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française » (github.com/DrUsamaN/CoranMot) — utilisation autorisée dans tout projet islamique, sans modification, en citant la source.
 - Traductions : Rachid Maach ; Muhammad Hamidullah révisée par le Centre Rowwad — QuranEnc.com (conditions : aucune modification, citer la source).
 - Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm, traduction française — QuranEnc.com.
