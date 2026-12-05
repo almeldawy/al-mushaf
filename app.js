@@ -88,15 +88,17 @@ const compactFr = t => plainFr(t).replace(/\s+/g, '');
 
 /* ───────── Polices des pages ───────── */
 const FONTS = new Map();
-function pageFont(p) {
-  if (!FONTS.has(p)) {
-    const f = new FontFace('p' + p, `url(fonts/p/${p}.woff2)`, { display: 'block' });
+// Police unique du Mushaf : KFGQPC Uthmanic Hafs v22 (édition récente du Mushaf de Médine)
+function pageFont() {
+  if (!FONTS.has(0)) {
+    const f = new FontFace('QHafs', 'url(fonts/ui/hafs.woff2)', { display: 'block' });
     const pr = f.load().then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
-      .catch(e => { FONTS.delete(p); throw e; });
-    FONTS.set(p, pr);
+      .catch(e => { FONTS.delete(0); throw e; });
+    FONTS.set(0, pr);
   }
-  return FONTS.get(p);
+  return FONTS.get(0);
 }
+const stripNum = g => g.replace(/\u00a0[\u0660-\u0669]+$/, '').replace(/^[\u06DE\u06E9]\u00a0/, '');
 
 /* ───────── Thème ───────── */
 function applyTheme() {
@@ -140,13 +142,18 @@ function measure() {
   if (key !== R.sizeKey) { R.sizeKey = key; PCACHE.clear(); }
 }
 
+const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const quarterMark = q => ['', '¼ ', '½ ', '¾ '][(q - 1) % 4];
+const JUZ_AR = ['الجزء الأول','الجزء الثاني','الجزء الثالث','الجزء الرابع','الجزء الخامس','الجزء السادس','الجزء السابع','الجزء الثامن','الجزء التاسع','الجزء العاشر',
+  'الجزء الحادي عشر','الجزء الثاني عشر','الجزء الثالث عشر','الجزء الرابع عشر','الجزء الخامس عشر','الجزء السادس عشر','الجزء السابع عشر','الجزء الثامن عشر','الجزء التاسع عشر','الجزء العشرون',
+  'الجزء الحادي والعشرون','الجزء الثاني والعشرون','الجزء الثالث والعشرون','الجزء الرابع والعشرون','الجزء الخامس والعشرون','الجزء السادس والعشرون','الجزء السابع والعشرون','الجزء الثامن والعشرون','الجزء التاسع والعشرون','الجزء الثلاثون'];
 function buildPage(p) {
   const el = document.createElement('div');
   el.className = 'page' + (p <= 2 ? ' opening' : '');
   el.dataset.p = p;
   const [fs, fa] = firstVerseOfPage(p);
   const q = quarterOf(fs, fa);
-  let h = `<div class="pmeta"><span>Juz' ${juzOf(fs, fa)} · ${hizbLabel(q)}</span><span class="ar">${esc(surah(fs).ar)}</span></div><div class="lines" style="font-family:p${p}">`;
+  let h = `<div class="pmeta"><span class="ar">${esc(surah(fs).ar)}</span><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span></div><div class="lines" style="font-family:QHafs">`;
   for (const L of PAGES[p - 1]) {
     if (L.t === 'h') h += `<div class="sh"><span>سُورَةُ ${esc(surah(L.s).ar)}</span></div>`;
     else if (L.t === 'b') h += `<div class="basmala">${esc(L.g)}</div>`;
@@ -159,21 +166,15 @@ function buildPage(p) {
       h += '</div>';
     }
   }
-  h += `</div><div class="pfoot">${p}</div>`;
+  h += `</div><div class="pfoot"><span class="pill ar">${quarterMark(q)}الحزب ${toAr(Math.ceil(q / 4))}<i></i>${toAr(p)}</span></div>`;
   el.innerHTML = h;
   el.style.width = R.pw + 'px'; el.style.height = R.ph + 'px';
   return el;
 }
 
-// Taille du texte identique d'une page à l'autre (comme un vrai mushaf) :
-// largeur de référence = 16,8 em, la ligne la plus large du Mushaf : toutes les pages ont la même taille.
-const REF_EM = 16.8;
-function pageEm(p) {
-  if (p <= 2) return 9.8;
-  let e = Math.max(REF_EM, META.pw[p - 1]);
-  if (R.mode === 2) { const q = p % 2 ? p + 1 : p - 1; if (q > 2 && q <= 604) e = Math.max(e, META.pw[q - 1]); }
-  return e;
-}
+// Taille du texte identique sur toutes les pages : largeur de référence 15,5 em (texte plus grand, comme dans les mushafs numériques).
+// Une ligne plus courte est justifiée par l'espacement des mots ; une ligne plus longue est légèrement resserrée.
+const REF_EM = 15.5;
 // Mise en page instantanée : la taille du texte est calculée sans attendre la police (largeurs pré-mesurées),
 // puis la page apparaît en fondu dès que sa police est prête — plus de saut ni de texte qui se réarrange.
 function fitPage(el) {
@@ -181,17 +182,28 @@ function fitPage(el) {
   const lines = el.querySelector('.lines');
   if (!el.dataset.sized) {
     const rows = [...lines.children];
+    const lw = META.lw[p - 1] || [];
     const cw = lines.clientWidth, ch = lines.clientHeight;
-    let F = cw / pageEm(p) * 0.985;
     const opening = p <= 2;
-    if (opening) F = Math.min(F * 0.78, el.clientHeight * 0.8 / (rows.length * 2.1));
-    else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.62));
+    let F;
+    if (opening) F = Math.min(cw * 0.86 / Math.max(...META.lw[0], ...META.lw[1]), el.clientHeight * 0.8 / (rows.length * 2.1));
+    else F = Math.min(cw * 0.985 / REF_EM, ch / (Math.max(rows.length, 15) * 1.62));
     lines.style.fontSize = F + 'px';
-    (META.sh[p] || []).forEach(i => rows[i]?.classList.add('short'));
+    const avail = cw * 0.965 / F;     // largeur disponible en em (petite marge de sécurité)
+    rows.forEach((r, i) => {
+      const w = lw[i]; if (!w || !r.classList.contains('line')) return;
+      if (opening || w < REF_EM * 0.62) r.classList.add('short');
+      else if (w > avail) {
+        // resserrement horizontal limité à 12 % ; au-delà, la ligne est aussi un peu réduite
+        const k = avail / w, sx = Math.max(k, 0.88), fz = k / sx;
+        r.classList.add('tight'); r.style.transform = `scaleX(${sx.toFixed(4)})`;
+        if (fz < 0.999) r.style.fontSize = fz.toFixed(4) + 'em';
+      }
+    });
     el.dataset.sized = '1';
   }
   const show = () => { el.classList.add('ready'); el.dataset.fit = '1'; requestAnimationFrame(repaint); };
-  const f = FONTS.get(p);
+  const f = FONTS.get(0);
   if (f && f.done) { show(); return; }
   pageFont(p).then(show).catch(() => { lines.innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; });
 }
@@ -361,12 +373,13 @@ function bands(cls, colorOf) {
   $$('#track .page[data-fit] .line').forEach(line => {
     $$('.mk.' + cls, line).forEach(x => x.remove());
     const lr = line.getBoundingClientRect(); if (!lr.width) return;
+    const k = lr.width / (line.offsetWidth || lr.width);   // ligne resserrée (scaleX)
     let run = null;
     const flush = () => {
       if (!run) return;
       const d = document.createElement('div');
       d.className = 'mk ' + cls;
-      d.style.left = (run.l - lr.left) + 'px'; d.style.width = (run.r - run.l) + 'px';
+      d.style.left = (run.l - lr.left) / k + 'px'; d.style.width = (run.r - run.l) / k + 'px';
       if (run.c) d.style.background = run.c;
       line.insertBefore(d, line.firstChild);
       run = null;
@@ -557,11 +570,11 @@ async function renderWords(body) {
   const pages = [...new Set(ws.map(w => w.p))];
   await Promise.all(pages.map(p => pageFont(p).catch(() => {})));
   if (key !== V.key) return;
-  const full = ws.map(w => `<span style="font-family:p${w.p}">${esc(w.g)}</span>`).join(' ');
+  const full = ws.map(w => `<span style="font-family:QHafs">${esc(w.g)}</span>`).join(' ');
   let h = `<div class="verse-ar">${full}</div><div class="wbw">`;
   for (const w of ws) {
-    const g = w.g.split(' ')[0];
-    h += `<div class="wc${w.i === V.wi ? ' on' : ''}"><div class="g" style="font-family:p${w.p}">${esc(g)}</div><div class="f">${esc(w.fr)}</div></div>`;
+    const g = stripNum(w.g) || w.ar;
+    h += `<div class="wc${w.i === V.wi ? ' on' : ''}"><div class="g" style="font-family:QHafs">${esc(g)}</div><div class="f">${esc(w.fr)}</div></div>`;
   }
   h += `</div><p class="src">${esc(WBW_SRC)}</p>`;
   body.innerHTML = h;
@@ -772,7 +785,7 @@ function renderMarks(body, filter) {
   $$('[data-snip]', body).forEach(el => {
     const ws = WORDS.get(el.dataset.snip) || [];
     [...new Set(ws.map(w => w.p))].forEach(p => pageFont(p).catch(() => {}));
-    el.innerHTML = ws.map(w => `<span style="font-family:p${w.p}">${esc(w.g)}</span>`).join(' ');
+    el.innerHTML = ws.map(w => `<span style="font-family:QHafs">${esc(w.g)}</span>`).join(' ');
   });
 }
 
@@ -904,15 +917,14 @@ function dialog(html, onAction, onOpen) {
 }
 
 /* ═════════ Hors ligne ═════════ */
-const DATA_CACHE = 'qa-data-v2';
+const DATA_CACHE = 'qa-data-v3';
 const tafCache = id => 'qa-taf-' + id;
 let SIZES = null;
 const DL = { running: false, done: 0, total: 0, bytes: 0 };
 
 function coreList() {
   const L = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'data/trad/rashid.json', 'data/trad/hamidullah.json',
-    'data/tafsir/tailles.json', 'fonts/p/bsml.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
-  for (let p = 1; p <= 604; p++) L.push(`fonts/p/${p}.woff2`);
+    'data/tafsir/tailles.json', 'fonts/ui/hafs.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
   return L;
 }
 const tafList = id => Array.from({ length: 114 }, (_, i) => `data/tafsir/${id}/${i + 1}.json`);
@@ -940,7 +952,7 @@ async function fetchAll(cacheName, urls, onStep) {
 
 async function downloadCore() {
   if (DL.running || !('caches' in window)) return;
-  DL.running = true; store.set('core2Started', true);
+  DL.running = true; store.set('core3Started', true);
   try { await navigator.storage?.persist?.(); } catch { /* */ }
   const core = coreList(), tafs = TAFSIRS.filter(t => t.core);
   DL.total = core.length + tafs.length * 114; DL.done = 0;
@@ -953,8 +965,8 @@ async function downloadCore() {
   let failed = await fetchAll(DATA_CACHE, core, prog);
   for (const t of tafs) failed += await fetchAll(tafCache(t.id), tafList(t.id), prog);
   DL.running = false;
-  if (failed) { store.set('core2', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
-  else { store.set('core2', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
+  if (failed) { store.set('core3', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
+  else { store.set('core3', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
   if (!$('#panel').hidden && $('#offBox')) renderOffline($('#offBox'));
 }
 
@@ -986,11 +998,11 @@ async function deleteTafsir(id) {
 
 async function renderOffline(box) {
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
-  const core = store.get('core2', false), dl = store.get('dl', {});
+  const core = store.get('core3', false), dl = store.get('dl', {});
   let est = '';
   try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
   let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
-    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 70 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 20 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
     ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
     ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
   h += '<div class="sect">Tafsirs supplémentaires</div>';
@@ -1047,7 +1059,7 @@ const ABOUT = `<div class="about">
   <p>Al-Mushaf affiche le Coran page par page selon le Mushaf de Médine, fonctionne sans connexion une fois le téléchargement terminé, et ne contient aucune récitation.</p>
   <div class="sect">Sources</div>
   <ul>
-    <li><b>Texte du Coran</b> : polices officielles du Complexe du Roi Fahd pour l'impression du Noble Coran (KFGQPC, Mushaf de Médine, police QCF V1, édition de 1405 H) ; mise en page ligne par ligne d'après les données ouvertes <i>mushaf-layout</i>.</li>
+    <li><b>Texte du Coran</b> : police officielle KFGQPC Uthmanic Script Hafs (v22) du Complexe du Roi Fahd pour l'impression du Noble Coran, avec la mise en page page par page et ligne par ligne de l'édition récente du Mushaf de Médine, tirée du fichier officiel du Complexe.</li>
     <li><b>Mot à mot</b> : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française », reproduite sans modification.</li>
     <li><b>Traductions du sens</b> : Rachid Maach ; Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com.</li>
     <li><b>Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm</b> (Markaz Tafsîr lil-Dirâsât al-Qur'âniyya), traduction française — QuranEnc.com.</li>
@@ -1106,8 +1118,8 @@ async function syncOffline(force) {
   syncing = true; lastSync = Date.now();
   try {
     navigator.serviceWorker?.getRegistration().then(r => { r?.update?.().catch(() => {}); navigator.serviceWorker.controller?.postMessage('refresh'); }).catch(() => {});
-    if (!store.get('core2', false)) await downloadCore();
-    if (store.get('core2', false) && S.autoTaf && !navigator.connection?.saveData) {
+    if (!store.get('core3', false)) await downloadCore();
+    if (store.get('core3', false) && S.autoTaf && !navigator.connection?.saveData) {
       const dl = store.get('dl', {}), no = store.get('noauto', []);
       for (const T of TAFSIRS.filter(t => !t.core && !dl[t.id] && !no.includes(t.id))) {
         if (!navigator.onLine) break;
@@ -1146,7 +1158,7 @@ async function installApp() {
 }
 
 function firstRunOffer() {
-  if (store.get('core2', false) || !('caches' in window)) return;
+  if (store.get('core3', false) || !('caches' in window)) return;
   // Ancienne version déjà enregistrée : mise à jour silencieuse des pages
   syncOffline(true);
 }
