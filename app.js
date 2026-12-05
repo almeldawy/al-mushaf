@@ -321,6 +321,8 @@ function setupGestures() {
   rd.tabIndex = -1;
   rd.setAttribute('role', 'application');
   rd.addEventListener('click', e => e.preventDefault());
+  // Le geste « toucher » natif est annulé sur les pages : Chrome n'a plus rien à rechercher
+  rd.addEventListener('touchend', e => { if (!drag && e.cancelable) e.preventDefault(); }, { passive: false });
   rd.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
     const dx = e.clientX - st.x, dy = e.clientY - st.y;
@@ -1083,7 +1085,14 @@ async function wake() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.wake) wake(); });
 
 /* ═════════ Démarrage ═════════ */
+function blockTouchToSearch() {
+  document.addEventListener('click', e => {
+    if (!e.target.closest('button, a, input, select, textarea, label, [data-go], [data-verse], [data-mt], [data-ma], [data-mc]')) e.preventDefault();
+  });
+  ['#sbody', '#pBody', '#vmenu', '#dialog'].forEach(sel => { const el = $(sel); if (el) el.tabIndex = -1; });
+}
 function setupUI() {
+  blockTouchToSearch();
   $('#btnIndex').onclick = () => openIndex();
   $('#titleBtn').onclick = () => openIndex('sourates');
   $('#btnSearch').onclick = openSearch;
