@@ -192,6 +192,7 @@ async function fitPage(el) {
   lines.style.fontSize = F + 'px';
   if (!opening) tl.forEach((r, i) => r.classList.toggle('short', nat[i] < REF_EM * 0.62));
   el.dataset.fit = '1';
+  requestAnimationFrame(repaint);
 }
 
 function getPageEl(p) {
@@ -354,18 +355,41 @@ function tap() {
   else if (!$('#sheet').hidden) closeSheet();
   else document.body.classList.toggle('chrome-off');
 }
-function paintMarks() {
-  const m = new Map(store.get('vbm', []).map(b => [b.k, b.c]));
-  $$('#track .w').forEach(w => {
-    const c = m.get(w.dataset.k);
-    w.classList.toggle('bm', !!c);
-    if (c) w.style.setProperty('--bmc', c); else w.style.removeProperty('--bmc');
+// Colorie le verset entier en bandes continues (espaces entre les mots compris), ligne par ligne
+function bands(cls, colorOf) {
+  $$('#track .page[data-fit] .line').forEach(line => {
+    $$('.mk.' + cls, line).forEach(x => x.remove());
+    const lr = line.getBoundingClientRect(); if (!lr.width) return;
+    let run = null;
+    const flush = () => {
+      if (!run) return;
+      const d = document.createElement('div');
+      d.className = 'mk ' + cls;
+      d.style.left = (run.l - lr.left) + 'px'; d.style.width = (run.r - run.l) + 'px';
+      if (run.c) d.style.background = run.c;
+      line.insertBefore(d, line.firstChild);
+      run = null;
+    };
+    for (const w of line.children) {
+      if (!w.classList.contains('w')) continue;
+      const c = colorOf(w.dataset.k);
+      if (!c) { flush(); continue; }
+      const r = w.getBoundingClientRect();
+      if (run && run.k === w.dataset.k) { run.l = Math.min(run.l, r.left); run.r = Math.max(run.r, r.right); }
+      else { flush(); run = { k: w.dataset.k, c: c === true ? '' : c, l: r.left, r: r.right }; }
+    }
+    flush();
   });
 }
-function highlight(k) {
-  $$('#track .w.sel').forEach(w => w.classList.remove('sel'));
-  if (k) $$(`#track .w[data-k="${k}"]`).forEach(w => w.classList.add('sel'));
+function paintMarks() {
+  const m = new Map(store.get('vbm', []).map(b => [b.k, `color-mix(in srgb, ${b.c} 26%, transparent)`]));
+  bands('bmk', k => m.get(k));
 }
+function highlight(k) {
+  V._hl = k;
+  bands('selk', x => k && x === k ? true : null);
+}
+function repaint() { paintMarks(); highlight(V._hl); }
 
 /* Bouton « retour » du téléphone : ferme le menu / panneau ouvert au lieu de quitter l'appli */
 let OV = false;
