@@ -362,7 +362,7 @@ function setupGestures() {
       if (Math.abs(dx) > R.W * 0.18 || (fast && Math.abs(dx) > 30)) step(dx > 0 ? 1 : -1);
       else { t.classList.add('anim'); t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }
     } else if (e.type === 'pointerup' && Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 600) {
-      tap(e);
+      tapOrDouble(e);
     }
     st = null; drag = false;
   };
@@ -385,6 +385,23 @@ function setupGestures() {
     const slot = e.target.closest('.slot');
     if (Math.abs(e.deltaY) > 30 && slot && slot.scrollHeight <= slot.clientHeight + 2) { wheelT = now; step(e.deltaY > 0 ? 1 : -1); }
   }, { passive: true });
+}
+/* Double appui sur un verset : marque-page rapide avec la dernière couleur (nouveau double appui : retiré) */
+let tapT = null, tapK = null, tapAt = 0;
+function tapOrDouble(e) {
+  const w = e.target.closest?.('.w'), k = w?.dataset.k;
+  if (k && k === tapK && Date.now() - tapAt < 320) {
+    clearTimeout(tapT); tapT = null; tapK = null;
+    if (!$('#vmenu').hidden || !$('#sheet').hidden) return;
+    const cur = store.get('vbm', []).find(x => x.k === k);
+    try { navigator.vibrate?.(10); } catch { /* */ }
+    setVerseMark(k, cur ? null : store.get('lastColor', COLORS[0]));
+    return;
+  }
+  clearTimeout(tapT);
+  if (!k) { tapK = null; tap(e); return; }
+  tapK = k; tapAt = Date.now();
+  tapT = setTimeout(() => { tapT = null; tapK = null; tap(e); }, 300);   // attend un éventuel second appui
 }
 // Toucher court : affiche ou masque la barre du haut (et ferme le panneau du verset s'il est ouvert)
 function tap() {
