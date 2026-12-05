@@ -75,6 +75,8 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .spread .page:last-child { box-shadow: inset -14px 0 18px -16px rgba(0,0,0,.25); }
 .pmeta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 2px 2px; flex: none; direction: ltr; }
 .pmeta .ar { font-size: 15px; }
+.page .lines { opacity: 0; transition: opacity .18s ease; }
+.page.ready .lines { opacity: 1; }
 .lines { flex: 1; display: flex; flex-direction: column; justify-content: space-around; min-height: 0; direction: rtl; color: var(--ink); }
 .line { position: relative; display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1.55; }
 .line.short { justify-content: center; gap: .18em; }

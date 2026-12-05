@@ -91,8 +91,9 @@ const FONTS = new Map();
 function pageFont(p) {
   if (!FONTS.has(p)) {
     const f = new FontFace('p' + p, `url(fonts/p/${p}.woff2)`, { display: 'block' });
-    FONTS.set(p, f.load().then(ff => { document.fonts.add(ff); return ff; })
-      .catch(e => { FONTS.delete(p); throw e; }));
+    const pr = f.load().then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
+      .catch(e => { FONTS.delete(p); throw e; });
+    FONTS.set(p, pr);
   }
   return FONTS.get(p);
 }
@@ -173,26 +174,26 @@ function pageEm(p) {
   if (R.mode === 2) { const q = p % 2 ? p + 1 : p - 1; if (q > 2 && q <= 604) e = Math.max(e, META.pw[q - 1]); }
   return e;
 }
-async function fitPage(el) {
+// Mise en page instantanée : la taille du texte est calculée sans attendre la police (largeurs pré-mesurées),
+// puis la page apparaît en fondu dès que sa police est prête — plus de saut ni de texte qui se réarrange.
+function fitPage(el) {
   const p = +el.dataset.p;
-  try { await pageFont(p); } catch { el.querySelector('.lines').innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; return; }
-  await document.fonts.ready;
   const lines = el.querySelector('.lines');
-  const rows = [...lines.children];
-  const tl = rows.filter(r => r.classList.contains('line'));
-  lines.style.fontSize = '20px';
-  lines.classList.add('measure');
-  const nat = tl.map(r => r.getBoundingClientRect().width / 20);
-  lines.classList.remove('measure');
-  const cw = lines.clientWidth, ch = lines.clientHeight;
-  let F = cw / Math.max(pageEm(p), ...nat) * 0.985;
-  const opening = p <= 2;
-  if (opening) F = Math.min(F * 0.95, ch / (rows.length * 2.1));
-  else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.62));
-  lines.style.fontSize = F + 'px';
-  if (!opening) tl.forEach((r, i) => r.classList.toggle('short', nat[i] < REF_EM * 0.62));
-  el.dataset.fit = '1';
-  requestAnimationFrame(repaint);
+  if (!el.dataset.sized) {
+    const rows = [...lines.children];
+    const cw = lines.clientWidth, ch = lines.clientHeight;
+    let F = cw / pageEm(p) * 0.985;
+    const opening = p <= 2;
+    if (opening) F = Math.min(F * 0.78, el.clientHeight * 0.8 / (rows.length * 2.1));
+    else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.62));
+    lines.style.fontSize = F + 'px';
+    (META.sh[p] || []).forEach(i => rows[i]?.classList.add('short'));
+    el.dataset.sized = '1';
+  }
+  const show = () => { el.classList.add('ready'); el.dataset.fit = '1'; requestAnimationFrame(repaint); };
+  const f = FONTS.get(p);
+  if (f && f.done) { show(); return; }
+  pageFont(p).then(show).catch(() => { lines.innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; });
 }
 
 function getPageEl(p) {
@@ -219,14 +220,14 @@ function renderSlots() {
     else box = getPageEl(ps[0]);
     slot.appendChild(box);
     track.appendChild(slot);
-    ps.forEach(p => { const el = PCACHE.get(p); if (!el.dataset.fit) fits.push(el); });
+    ps.forEach(p => { const el = PCACHE.get(p); if (!el.classList.contains('ready')) fits.push(el); });
   }
   fits.forEach(el => fitPage(el));
   paintMarks();
   if (V.key) highlight(V.key);
   updateBars();
   const ps = curPages();
-  [ps[0] - 2, ps[ps.length - 1] + 2].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); });
+  [ps[0] - 3, ps[0] - 2, ps[ps.length - 1] + 2, ps[ps.length - 1] + 3].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); });
 }
 
 function updateBars() {
@@ -1168,6 +1169,12 @@ async function init() {
       if (anyOpen()) toast('Nouvelle version installée : elle s\'appliquera à la prochaine ouverture.', 4000);
       else location.reload();
     });
+  }
+  // On lance tout de suite le chargement des polices de la page où l'on reprend la lecture
+  {
+    const hm = location.hash.match(/^#(\d{1,3}):/);
+    const last = store.get('last', 1);
+    if (!hm) [last - 1, last, last + 1, last + 2].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); });
   }
   try {
     [META, PAGES] = await Promise.all([getJSON('data/meta.json'), getJSON('data/mushaf.json')]);
