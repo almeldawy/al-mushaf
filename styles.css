@@ -135,7 +135,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .vm-colors { display: flex; gap: 14px; justify-content: flex-end; padding: 6px 10px 12px; }
 .vm-colors button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--page); box-shadow: 0 0 0 1px var(--line); }
 /* Smartphone : menu en bas de l'écran (comme Ayah) */
-.vmenu.bottom { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 22px 22px 0 0; border-bottom: 0;
+.vmenu.bottom { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: 600px; margin: 0 auto; border-radius: 22px 22px 0 0; border-bottom: 0;
   padding: 14px 14px calc(6px + env(safe-area-inset-bottom)); animation: up .22s ease; max-height: 85vh; overflow-y: auto; }
 @keyframes up { from { transform: translateY(40%); opacity: 0; } }
 

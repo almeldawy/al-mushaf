@@ -532,7 +532,8 @@ function openMenu(s, a, wi = 0) {
   m.hidden = false; ovOpen();
   placeMenu();
 }
-const phoneMenu = () => innerWidth < 600;
+// Smartphone et tablette (écran tactile) : menu en bas de l'écran ; ordinateur (souris) : menu à côté du verset
+const phoneMenu = () => innerWidth < 600 || matchMedia('(pointer: coarse)').matches;
 function placeMenu() {
   const m = $('#vmenu'); if (m.hidden) return;
   m.classList.toggle('bottom', phoneMenu());
