@@ -27,6 +27,7 @@ const TRADS = [
 ];
 const WBW_SRC = 'Mot à mot : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française ».';
 const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
+const COLOR_NAMES = { '#c0392b': 'Rouge', '#d68910': 'Orange', '#1f8a5c': 'Vert', '#2471a3': 'Bleu', '#7d3c98': 'Violet' };
 
 const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: false }, store.get('settings', {}));
 const saveS = () => store.set('settings', S);
@@ -212,6 +213,7 @@ function renderSlots() {
     ps.forEach(p => { const el = PCACHE.get(p); if (!el.dataset.fit) fits.push(el); });
   }
   fits.forEach(el => fitPage(el));
+  paintMarks();
   if (V.key) highlight(V.key);
   updateBars();
   const ps = curPages();
@@ -321,6 +323,14 @@ function tap(e) {
   } else if (!$('#sheet').hidden) closeSheet();
   else document.body.classList.toggle('chrome-off');
 }
+function paintMarks() {
+  const m = new Map(store.get('vbm', []).map(b => [b.k, b.c]));
+  $$('#track .w').forEach(w => {
+    const c = m.get(w.dataset.k);
+    w.classList.toggle('bm', !!c);
+    if (c) w.style.setProperty('--bmc', c); else w.style.removeProperty('--bmc');
+  });
+}
 function highlight(k) {
   $$('#track .w.sel').forEach(w => w.classList.remove('sel'));
   if (k) $$(`#track .w[data-k="${k}"]`).forEach(w => w.classList.add('sel'));
@@ -335,12 +345,39 @@ function openVerse(s, a, wi = 0) {
   $('#vTitle').textContent = `${su.n}. ${su.tr} · ${a}`;
   $('#vSub').textContent = `${su.fr} · verset ${a}/${su.v}`;
   $('#vStar').classList.toggle('on', store.get('stars', []).some(x => x.k === V.key));
+  markChip();
   $('#sheet').hidden = false;
   highlight(V.key);
   // Si le verset est sur une autre page que celle affichée, on y va
   const w = WORDS.get(V.key);
   if (w && !curPages().includes(w[0].p) && !curPages().includes(w[w.length - 1].p)) goPage(w[0].p);
   renderTab();
+}
+function markChip() {
+  const b = store.get('vbm', []).find(x => x.k === V.key);
+  const chip = $('#vMark');
+  chip.classList.toggle('on', !!b);
+  chip.style.background = b ? b.c : ''; chip.style.borderColor = b ? b.c : '';
+  chip.style.color = b ? '#fff' : '';
+  $('span', chip).textContent = b ? COLOR_NAMES[b.c] || 'Marqué' : 'Marque-page';
+}
+function verseMarkDialog() {
+  let all = store.get('vbm', []);
+  const ex = all.find(b => b.k === V.key);
+  let c = ex ? ex.c : (store.get('lastColor', COLORS[0]));
+  const su = surah(V.s);
+  dialog(`<h3>${ex ? 'Modifier le marque-page' : 'Marquer le verset'}</h3>
+    <p class="src" style="margin:0">${esc(su.tr)} ${V.s}:${V.a}</p>
+    <div class="colors">${COLORS.map(x => `<button data-c="${x}" style="background:${x}" class="${x === c ? 'on' : ''}" aria-label="${COLOR_NAMES[x]}"></button>`).join('')}</div>
+    <div class="acts">${ex ? '<button class="btn ghost" data-a="del">Retirer</button>' : ''}<button class="btn ghost" data-a="close">Annuler</button><button class="btn" data-a="ok">Enregistrer</button></div>`,
+    a => {
+      all = all.filter(b => b.k !== V.key);
+      if (a === 'ok') { all.unshift({ k: V.key, c, t: Date.now() }); store.set('lastColor', c); toast('Verset marqué en ' + (COLOR_NAMES[c] || '').toLowerCase()); }
+      if (a === 'del') toast('Marque-page retiré');
+      store.set('vbm', all); markChip(); paintMarks(); if (V.key) highlight(V.key);
+      return true;
+    },
+    d => { $('.colors', d).onclick = e => { const b = e.target.closest('button'); if (!b) return; c = b.dataset.c; $$('.colors button', d).forEach(x => x.classList.toggle('on', x === b)); }; });
 }
 function closeSheet() {
   $('#sheet').hidden = true; $('#sheetBack').hidden = true;
@@ -470,6 +507,7 @@ function setupSheet() {
     else { st.unshift({ k: V.key, t: Date.now() }); toast('Ajouté aux favoris'); }
     store.set('stars', st); $('#vStar').classList.toggle('on');
   };
+  $('#vMark').onclick = verseMarkDialog;
   $('#vCopy').onclick = async () => copyText(await verseText());
   $('#vShare').onclick = async () => {
     const t = await verseText();
@@ -531,12 +569,7 @@ function renderIndex(tab, body) {
     }
     body.innerHTML = h + '</div>';
   } else if (tab === 'marques') {
-    const bm = store.get('bookmarks', []);
-    if (!bm.length) { body.innerHTML = '<p class="empty">Aucun marque-page.<br>Touchez l\'icône de marque-page en haut de l\'écran pour marquer la page en cours.</p>'; return; }
-    body.innerHTML = '<div class="list">' + bm.map((b, i) => {
-      const [s, a] = firstVerseOfPage(b.p); const su = surah(s);
-      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-go="${b.p}" style="text-align:left"><b>Page ${b.p} — ${esc(su.tr)}</b><small>${s}:${a} · ${new Date(b.t).toLocaleDateString('fr-FR')}</small></button><button class="ib" data-delbm="${i}" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
-    }).join('') + '</div>';
+    renderMarks(body, null);
   } else if (tab === 'favoris') {
     const st = store.get('stars', []);
     if (!st.length) { body.innerHTML = '<p class="empty">Aucun verset favori.<br>Touchez un verset, puis « Favori ».</p>'; return; }
@@ -550,6 +583,34 @@ function renderIndex(tab, body) {
       $('#favList').innerHTML = st.map(x => `<button class="row" data-verse="${x.k}"><span class="rmain"><b>${esc(surah(+x.k.split(':')[0]).tr)} ${x.k}</b></span></button>`).join('');
     });
   } else if (tab === 'khatma') renderKhatma(body);
+}
+
+function renderMarks(body, filter) {
+  const vb = store.get('vbm', []), bm = store.get('bookmarks', []);
+  if (!vb.length && !bm.length) { body.innerHTML = '<p class="empty">Aucun marque-page.<br>Touchez un verset puis « Marque-page » pour le marquer d\'une couleur, ou l\'icône en haut de l\'écran pour marquer la page.</p>'; return; }
+  const used = COLORS.filter(c => vb.some(b => b.c === c) || bm.some(b => b.c === c));
+  let h = `<div class="seg" style="margin:4px 0 6px">${['', ...used].map(c => `<button class="chip${(filter || '') === c ? ' on' : ''}" data-filter="${c}">${c ? `<span class="dot" style="background:${c}"></span>${COLOR_NAMES[c]}` : 'Toutes'}</button>`).join('')}</div>`;
+  const vf = vb.filter(b => !filter || b.c === filter), pf = bm.filter(b => !filter || b.c === filter);
+  if (vf.length) {
+    h += '<div class="sect">Versets</div><div class="list" id="vbmList">';
+    h += vf.map(b => {
+      const [s, a] = b.k.split(':').map(Number);
+      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-verse="${b.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${b.k}</b><div class="snip" data-snip="${b.k}"></div></button><button class="ib" data-delvbm="${b.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+    }).join('') + '</div>';
+  }
+  if (pf.length) {
+    h += '<div class="sect">Pages</div><div class="list">';
+    h += pf.map(b => {
+      const [s, a] = firstVerseOfPage(b.p); const su = surah(s); const i = bm.indexOf(b);
+      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-go="${b.p}" style="text-align:left"><b>Page ${b.p} — ${esc(su.tr)}</b><small>${s}:${a} · ${new Date(b.t).toLocaleDateString('fr-FR')}</small></button><button class="ib" data-delbm="${i}" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+    }).join('') + '</div>';
+  }
+  body.innerHTML = h;
+  $$('[data-filter]', body).forEach(b => b.onclick = () => renderMarks(body, b.dataset.filter || null));
+  loadTrad(S.trad).then(tr => $$('[data-snip]', body).forEach(el => {
+    const [s, a] = el.dataset.snip.split(':').map(Number); const t = tr[vIndex(s, a)] || '';
+    el.textContent = t.length > 160 ? t.slice(0, 160) + '…' : t;
+  })).catch(() => {});
 }
 
 /* Khatma */
@@ -849,6 +910,8 @@ function setupUI() {
     const g = e.target.closest('[data-go]'), v = e.target.closest('[data-verse]');
     const db = e.target.closest('[data-delbm]'), ds = e.target.closest('[data-delstar]');
     if (db) { const bm = store.get('bookmarks', []); bm.splice(+db.dataset.delbm, 1); store.set('bookmarks', bm); renderIndex('marques', $('#pBody')); updateBars(); return; }
+    const dv = e.target.closest('[data-delvbm]');
+    if (dv) { store.set('vbm', store.get('vbm', []).filter(x => x.k !== dv.dataset.delvbm)); renderMarks($('#pBody'), null); paintMarks(); return; }
     if (ds) { store.set('stars', store.get('stars', []).filter(x => x.k !== ds.dataset.delstar)); renderIndex('favoris', $('#pBody')); return; }
     if (g) { closePanel(); closeSheet(); goPage(+g.dataset.go); }
     if (v) { closePanel(); const [s, a] = v.dataset.verse.split(':').map(Number); goVerse(s, a, true); }
