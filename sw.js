@@ -1,17 +1,18 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v8';
+const SHELL = 'qa-shell-v9';
 const DATA = 'qa-data-v2';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
-const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'fonts/p/bsml.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
+const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'fonts/p/bsml.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const s = await caches.open(SHELL);
     await s.addAll(SHELL_FILES.map(u => new Request(u, { cache: 'reload' })));
     const d = await caches.open(DATA);
+    // Les données du Mushaf sont toujours rafraîchies à chaque nouvelle version (les polices restent en cache)
     for (const u of DATA_FILES) {
-      if (!(await d.match(u))) { try { await d.add(new Request(u, { cache: 'reload' })); } catch { /* repris plus tard */ } }
+      try { await d.add(new Request(u, { cache: 'reload' })); } catch { /* hors ligne : on garde l'ancienne copie */ }
     }
     await self.skipWaiting();
   })());

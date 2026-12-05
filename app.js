@@ -608,6 +608,16 @@ async function renderTafsir(body) {
     const d = await getTafsir(T.id, V.s);
     if (key !== V.key || id !== S.tafsir) return;
     let txt = d[V.a], note = '';
+    if (!txt && T.id !== 'adwa') {
+      // Verset expliqué avec le(s) précédent(s) : on remonte au commentaire commun
+      let a0 = V.a - 1;
+      while (a0 > 0 && V.a - a0 <= 12 && !d[a0]) a0--;
+      if (a0 > 0 && d[a0]) {
+        const base = d[a0].startsWith('=') ? +d[a0].slice(1) : a0;
+        note = `<div class="note">${esc(T.name)} explique ce verset avec ${base === V.a - 1 ? 'le verset ' + base : 'les versets ' + base + ' à ' + (V.a - 1)}.</div>`;
+        txt = d[base];
+      }
+    }
     if (txt && txt.startsWith('=')) {
       const a0 = +txt.slice(1); let a1 = V.a;
       while (d[a1 + 1] === '=' + a0) a1++;
