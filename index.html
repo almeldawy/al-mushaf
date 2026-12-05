@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf8f1">
+<meta name="description" content="Le Mushaf de Médine page par page, hors ligne, avec mot à mot en français et tafsirs.">
+<title>Al-Mushaf</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar" class="bar">
+    <button class="ib" id="btnIndex" aria-label="Sommaire" title="Sommaire">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <button id="titleBtn" class="title" aria-label="Choisir une sourate">
+      <span id="tSurah">…</span><span id="tSub"></span>
+    </button>
+    <button class="ib" id="btnSearch" aria-label="Rechercher" title="Rechercher">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    </button>
+    <button class="ib" id="btnBookmark" aria-label="Marque-page" title="Marque-page">
+      <svg viewBox="0 0 24 24"><path d="M7 3.5h10v17l-5-3.6-5 3.6z"/></svg>
+    </button>
+    <button class="ib" id="btnSettings" aria-label="Réglages" title="Réglages">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+    </button>
+  </header>
+
+  <main id="reader" aria-live="polite">
+    <div id="track"></div>
+  </main>
+
+  <footer id="bottombar" class="bar">
+    <span id="bPage">Page 1</span>
+    <input id="slider" type="range" min="1" max="604" value="1" dir="rtl" aria-label="Aller à la page">
+    <span id="bJuz">Juz' 1</span>
+  </footer>
+
+  <div id="toast" role="status"></div>
+</div>
+
+<!-- Panneau du verset -->
+<div id="sheetBack" class="backdrop" hidden></div>
+<section id="sheet" class="sheet" hidden aria-label="Verset">
+  <div class="grab"></div>
+  <div class="shead">
+    <button class="ib" id="vPrev" aria-label="Verset précédent"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="stitle"><b id="vTitle"></b><small id="vSub"></small></div>
+    <button class="ib" id="vNext" aria-label="Verset suivant"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="ib" id="vClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="sactions">
+    <button id="vStar" class="chip"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.8z"/></svg><span>Favori</span></button>
+    <button id="vCopy" class="chip"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copier</span></button>
+    <button id="vShare" class="chip"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="mots" class="on">Mot à mot</button>
+    <button role="tab" data-tab="trad">Traduction</button>
+    <button role="tab" data-tab="tafsir">Tafsir</button>
+  </nav>
+  <div id="sbody" class="sbody"></div>
+</section>
+
+<!-- Panneaux plein écran -->
+<div id="panelBack" class="backdrop" hidden></div>
+<section id="panel" class="panel" hidden>
+  <div class="phead">
+    <h2 id="pTitle"></h2>
+    <button class="ib" id="pClose" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="pTabs" class="tabs"></div>
+  <div id="pBody" class="pbody"></div>
+</section>
+
+<!-- Fenêtre de dialogue -->
+<div id="dialogBack" class="backdrop" hidden></div>
+<div id="dialog" class="dialog" hidden role="dialog" aria-modal="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

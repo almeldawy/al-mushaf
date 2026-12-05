@@ -1,0 +1,894 @@
+/* Al-Mushaf — lecteur du Coran page par page, hors ligne. */
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('qa.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('qa.' + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+};
+const abs = u => new URL(u, location.href).href;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mo = b => (b / 1048576).toFixed(b > 10485760 ? 0 : 1).replace('.', ',') + ' Mo';
+
+const TAFSIRS = [
+  { id: 'mukhtasar', name: 'Al-Mukhtasar', sub: 'en français · Markaz Tafsîr', lang: 'fr', core: true },
+  { id: 'saadi', name: 'As-Saʿdî', sub: 'Taysîr al-Karîm ar-Rahmân', lang: 'ar', core: true },
+  { id: 'muyassar', name: 'Al-Muyassar', sub: 'At-Tafsîr al-Muyassar', lang: 'ar', core: true },
+  { id: 'ibnkathir', name: 'Ibn Kathîr', sub: 'Tafsîr al-Qur\'ân al-ʿAdhîm', lang: 'ar' },
+  { id: 'baghawi', name: 'Al-Baghawî', sub: 'Maʿâlim at-Tanzîl', lang: 'ar' },
+  { id: 'tabari', name: 'At-Tabarî', sub: 'Jâmiʿ al-Bayân', lang: 'ar' },
+  { id: 'adwa', name: 'Adwâ\' al-Bayân', sub: 'Ach-Chinqîtî', lang: 'ar' }
+];
+const TRADS = [
+  { id: 'rashid', name: 'Rachid Maach', src: 'Traduction de Rachid Maach — QuranEnc.com' },
+  { id: 'hamidullah', name: 'Hamidullah', src: 'Traduction de Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com' }
+];
+const WBW_SRC = 'Mot à mot : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française ».';
+const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
+
+const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: false }, store.get('settings', {}));
+const saveS = () => store.set('settings', S);
+
+let META, PAGES, VOFF = [0], WORDS, VERSES = null;
+const TR = {}, TAFC = new Map();
+
+/* ───────── Utilitaires de données ───────── */
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const vIndex = (s, a) => VOFF[s - 1] + a - 1;
+function vFromIndex(i) {
+  let s = 1;
+  while (s < 114 && VOFF[s] <= i) s++;
+  return [s, i - VOFF[s - 1] + 1];
+}
+const surah = s => META.surahs[s - 1];
+
+function buildWords() {
+  WORDS = new Map();
+  PAGES.forEach((lines, pi) => lines.forEach(L => {
+    if (L.t !== 'l') return;
+    for (const [loc, g, ar, fr] of L.w) {
+      const k = loc.slice(0, loc.lastIndexOf(':'));
+      if (!WORDS.has(k)) WORDS.set(k, []);
+      WORDS.get(k).push({ g, ar, fr, p: pi + 1, i: +loc.slice(loc.lastIndexOf(':') + 1) });
+    }
+  }));
+}
+function firstVerseOfPage(p) {
+  for (const L of PAGES[p - 1]) if (L.t === 'l') { const [s, a] = L.w[0][0].split(':'); return [+s, +a]; }
+  return [1, 1];
+}
+function juzOf(s, a) {
+  const i = vIndex(s, a); let j = 1;
+  for (const J of META.juz) if (vIndex(J.s, J.a) <= i) j = J.n;
+  return j;
+}
+function quarterOf(s, a) {
+  const i = vIndex(s, a); let q = 1;
+  for (const H of META.hizb) if (vIndex(H.s, H.a) <= i) q = H.q;
+  return q;
+}
+function hizbLabel(q) {
+  const h = Math.ceil(q / 4), r = (q - 1) % 4;
+  return 'Hizb ' + h + (r ? ' ' + ['', '¼', '½', '¾'][r] : '');
+}
+const TASHKIL = /[ؐ-ًؚ-ٰٟۖ-ۭ࣓-ࣿ]/g;
+function plainAr(t) {
+  return t.replace(TASHKIL, '').replace(/ٱ/g, 'ا').replace(/ـ/g, '').replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+}
+const plainFr = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ʿʾ'’`\-]/g, ' ').toLowerCase();
+const compactFr = t => plainFr(t).replace(/\s+/g, '');
+
+/* ───────── Polices des pages ───────── */
+const FONTS = new Map();
+function pageFont(p) {
+  if (!FONTS.has(p)) {
+    const f = new FontFace('p' + p, `url(fonts/p/${p}.woff2)`, { display: 'block' });
+    FONTS.set(p, f.load().then(ff => { document.fonts.add(ff); return ff; })
+      .catch(e => { FONTS.delete(p); throw e; }));
+  }
+  return FONTS.get(p);
+}
+
+/* ───────── Thème ───────── */
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme;
+  document.documentElement.style.setProperty('--fs', S.fs + 'px');
+  const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('meta[name=theme-color]').content = dark ? '#141719' : S.theme === 'sepia' ? '#f4e9d3' : '#fbf8f1';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+
+/* ───────── Toast ───────── */
+let toastT;
+function toast(msg, ms = 2200) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show';
+  clearTimeout(toastT); if (ms) toastT = setTimeout(() => t.className = '', ms);
+}
+
+/* ═════════ Lecteur ═════════ */
+const R = { mode: 1, cur: 1, W: 0, H: 0, pw: 0, ph: 0, sizeKey: '' };
+const PCACHE = new Map();
+const maxUnit = () => R.mode === 2 ? 302 : 604;
+const unitOf = p => R.mode === 2 ? Math.ceil(p / 2) : p;
+const pagesOf = u => R.mode === 2 ? [2 * u - 1, 2 * u] : [u];
+const curPages = () => pagesOf(R.cur);
+
+function measure() {
+  const rd = $('#reader'); const W = rd.clientWidth, H = rd.clientHeight;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(probe);
+  const ps = getComputedStyle(probe);
+  const padV = 8 + (parseFloat(ps.paddingTop) || 0) + (parseFloat(ps.paddingBottom) || 0);
+  probe.remove();
+  const avH = H - padV;
+  R.mode = (S.double && W >= 900 && W / H >= 1.2) ? 2 : 1;
+  if (R.mode === 2) { R.pw = Math.min(W / 2, avH * 0.66); R.ph = avH; }
+  else if (W <= avH * 0.75) { R.pw = W; R.ph = avH; }
+  else { R.pw = Math.min(W, Math.max(avH * 0.66, 480)); R.ph = Math.max(avH, R.pw / 0.66); }
+  R.W = W; R.H = H;
+  const key = Math.round(R.pw) + 'x' + Math.round(R.ph);
+  if (key !== R.sizeKey) { R.sizeKey = key; PCACHE.clear(); }
+}
+
+function buildPage(p) {
+  const el = document.createElement('div');
+  el.className = 'page' + (p <= 2 ? ' opening' : '');
+  el.dataset.p = p;
+  const [fs, fa] = firstVerseOfPage(p);
+  const q = quarterOf(fs, fa);
+  let h = `<div class="pmeta"><span>Juz' ${juzOf(fs, fa)} · ${hizbLabel(q)}</span><span class="ar">${esc(surah(fs).ar)}</span></div><div class="lines" style="font-family:p${p}">`;
+  for (const L of PAGES[p - 1]) {
+    if (L.t === 'h') h += `<div class="sh"><span>سُورَةُ ${esc(surah(L.s).ar)}</span></div>`;
+    else if (L.t === 'b') h += `<div class="basmala">${esc(L.g)}</div>`;
+    else {
+      h += '<div class="line">';
+      for (const [loc, g] of L.w) {
+        const k = loc.slice(0, loc.lastIndexOf(':'));
+        h += `<span class="w" data-k="${k}" data-i="${loc.slice(loc.lastIndexOf(':') + 1)}">${esc(g)}</span>`;
+      }
+      h += '</div>';
+    }
+  }
+  h += `</div><div class="pfoot">${p}</div>`;
+  el.innerHTML = h;
+  el.style.width = R.pw + 'px'; el.style.height = R.ph + 'px';
+  return el;
+}
+
+async function fitPage(el) {
+  const p = +el.dataset.p;
+  try { await pageFont(p); } catch { el.querySelector('.lines').innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; return; }
+  await document.fonts.ready;
+  const lines = el.querySelector('.lines');
+  const rows = [...lines.children];
+  const tl = rows.filter(r => r.classList.contains('line'));
+  lines.style.fontSize = '20px';
+  lines.classList.add('measure');
+  const nat = tl.map(r => r.getBoundingClientRect().width);
+  lines.classList.remove('measure');
+  const maxNat = Math.max(...nat, 1);
+  const cw = lines.clientWidth, ch = lines.clientHeight;
+  let F = 20 * cw / maxNat * 0.985;
+  const opening = p <= 2;
+  if (opening) F = Math.min(F * 0.82, ch / (rows.length * 2.1));
+  else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.58));
+  lines.style.fontSize = F + 'px';
+  if (!opening) tl.forEach((r, i) => r.classList.toggle('short', nat[i] < maxNat * 0.62));
+  el.dataset.fit = '1';
+}
+
+function getPageEl(p) {
+  let el = PCACHE.get(p);
+  if (!el) {
+    el = buildPage(p); PCACHE.set(p, el);
+    if (PCACHE.size > 14) { const k = PCACHE.keys().next().value; if (!curPages().includes(k)) PCACHE.delete(k); }
+  }
+  return el;
+}
+
+function renderSlots() {
+  const track = $('#track');
+  track.innerHTML = '';
+  const fits = [];
+  for (const d of [-1, 0, 1]) {
+    const u = R.cur + d;
+    if (u < 1 || u > maxUnit()) continue;
+    const slot = document.createElement('div');
+    slot.className = 'slot'; slot.style.transform = `translateX(${-d * 100}%)`;
+    const ps = pagesOf(u);
+    let box;
+    if (ps.length === 2) { box = document.createElement('div'); box.className = 'spread'; ps.forEach(p => box.appendChild(getPageEl(p))); }
+    else box = getPageEl(ps[0]);
+    slot.appendChild(box);
+    track.appendChild(slot);
+    ps.forEach(p => { const el = PCACHE.get(p); if (!el.dataset.fit) fits.push(el); });
+  }
+  fits.forEach(el => fitPage(el));
+  if (V.key) highlight(V.key);
+  updateBars();
+  const ps = curPages();
+  [ps[0] - 2, ps[ps.length - 1] + 2].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); });
+}
+
+function updateBars() {
+  const ps = curPages();
+  const [s, a] = firstVerseOfPage(ps[0]);
+  const su = surah(s);
+  $('#tSurah').textContent = `${su.n}. ${su.tr}`;
+  $('#tSub').textContent = `${su.fr} · ${hizbLabel(quarterOf(s, a))}`;
+  $('#bPage').textContent = ps.length === 2 ? `Pages ${ps[0]}–${ps[1]}` : `Page ${ps[0]}`;
+  $('#bJuz').textContent = `Juz' ${juzOf(s, a)}`;
+  $('#slider').value = ps[0];
+  const bm = store.get('bookmarks', []);
+  $('#btnBookmark').classList.toggle('on', bm.some(b => ps.includes(b.p)));
+  store.set('last', ps[0]);
+  trackKhatma(ps[ps.length - 1]);
+}
+
+function goPage(p, opts = {}) {
+  p = Math.max(1, Math.min(604, p | 0));
+  R.cur = unitOf(p);
+  renderSlots();
+  if (opts.flash) requestAnimationFrame(() => setTimeout(() => {
+    $$(`#track .w[data-k="${opts.flash}"]`).forEach(w => { w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); });
+  }, 120));
+}
+function goVerse(s, a, open) {
+  const k = s + ':' + a;
+  const w = WORDS.get(k);
+  goPage(w ? w[0].p : surah(s).p, { flash: k });
+  if (open) openVerse(s, a);
+}
+
+let animating = false;
+function step(dir) {
+  if (animating) return;
+  const nu = R.cur + dir;
+  if (nu < 1 || nu > maxUnit()) { bounce(dir); return; }
+  animating = true;
+  const t = $('#track');
+  t.classList.add('anim');
+  t.style.transform = `translateX(${dir * R.W}px)`;
+  setTimeout(() => {
+    t.classList.remove('anim'); t.style.transform = '';
+    R.cur = nu; renderSlots(); animating = false;
+    document.body.classList.add('chrome-off');
+  }, 290);
+}
+function bounce(dir) {
+  const t = $('#track'); t.classList.add('anim'); t.style.transform = `translateX(${dir * 40}px)`;
+  setTimeout(() => { t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }, 160);
+}
+
+/* Gestes : glisser vers la droite = page suivante (sens de lecture arabe) */
+function setupGestures() {
+  const rd = $('#reader'), t = $('#track');
+  let st = null, drag = false;
+  rd.addEventListener('pointerdown', e => {
+    if (e.button > 0 || animating) return;
+    st = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; drag = false;
+  });
+  rd.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!drag && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { drag = true; try { rd.setPointerCapture(st.id); } catch { /* */ } }
+    if (drag) {
+      const nu = R.cur + (dx > 0 ? 1 : -1);
+      const k = (nu < 1 || nu > maxUnit()) ? 0.25 : 1;
+      t.style.transform = `translateX(${dx * k}px)`;
+    }
+  });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y, dt = Date.now() - st.t;
+    if (drag) {
+      const fast = Math.abs(dx) / dt > 0.5;
+      if (Math.abs(dx) > R.W * 0.18 || (fast && Math.abs(dx) > 30)) step(dx > 0 ? 1 : -1);
+      else { t.classList.add('anim'); t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }
+    } else if (e.type === 'pointerup' && Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 600) {
+      tap(e);
+    }
+    st = null; drag = false;
+  };
+  rd.addEventListener('pointerup', end);
+  rd.addEventListener('pointercancel', e => {
+    if (st && drag) { t.classList.add('anim'); t.style.transform = ''; setTimeout(() => t.classList.remove('anim'), 300); }
+    st = null; drag = false;
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea') || !$('#panel').hidden || !$('#dialog').hidden) return;
+    if (e.key === 'ArrowLeft') step(1);
+    else if (e.key === 'ArrowRight') step(-1);
+    else if (e.key === 'Escape') closeSheet();
+  });
+  rd.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) step(e.deltaX < 0 ? 1 : -1);
+  }, { passive: true });
+}
+function tap(e) {
+  const w = document.elementFromPoint(e.clientX, e.clientY)?.closest('.w');
+  if (w) {
+    const [s, a] = w.dataset.k.split(':').map(Number);
+    openVerse(s, a, +w.dataset.i);
+  } else if (!$('#sheet').hidden) closeSheet();
+  else document.body.classList.toggle('chrome-off');
+}
+function highlight(k) {
+  $$('#track .w.sel').forEach(w => w.classList.remove('sel'));
+  if (k) $$(`#track .w[data-k="${k}"]`).forEach(w => w.classList.add('sel'));
+}
+
+/* ═════════ Panneau du verset ═════════ */
+const V = { key: null, s: 0, a: 0, wi: 0, tab: 'mots' };
+
+function openVerse(s, a, wi = 0) {
+  Object.assign(V, { key: s + ':' + a, s, a, wi });
+  const su = surah(s);
+  $('#vTitle').textContent = `${su.n}. ${su.tr} · ${a}`;
+  $('#vSub').textContent = `${su.fr} · verset ${a}/${su.v}`;
+  $('#vStar').classList.toggle('on', store.get('stars', []).some(x => x.k === V.key));
+  $('#sheet').hidden = false;
+  highlight(V.key);
+  // Si le verset est sur une autre page que celle affichée, on y va
+  const w = WORDS.get(V.key);
+  if (w && !curPages().includes(w[0].p) && !curPages().includes(w[w.length - 1].p)) goPage(w[0].p);
+  renderTab();
+}
+function closeSheet() {
+  $('#sheet').hidden = true; $('#sheetBack').hidden = true;
+  V.key = null; highlight(null);
+}
+function moveVerse(d) {
+  let i = vIndex(V.s, V.a) + d;
+  if (i < 0 || i > 6235) return;
+  const [s, a] = vFromIndex(i);
+  openVerse(s, a);
+}
+
+async function renderTab() {
+  $$('#sheet .tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === V.tab));
+  const body = $('#sbody'); const key = V.key, tab = V.tab;
+  body.scrollTop = 0;
+  if (tab === 'mots') await renderWords(body);
+  else if (tab === 'trad') await renderTrad(body);
+  else await renderTafsir(body);
+  if (key !== V.key || tab !== V.tab) return;
+}
+
+async function renderWords(body) {
+  const key = V.key;
+  const ws = WORDS.get(key) || [];
+  const pages = [...new Set(ws.map(w => w.p))];
+  await Promise.all(pages.map(p => pageFont(p).catch(() => {})));
+  if (key !== V.key) return;
+  const full = ws.map(w => `<span style="font-family:p${w.p}">${esc(w.g)}</span>`).join(' ');
+  let h = `<div class="verse-ar">${full}</div><div class="wbw">`;
+  for (const w of ws) {
+    const g = w.g.split(' ')[0];
+    h += `<div class="wc${w.i === V.wi ? ' on' : ''}"><div class="g" style="font-family:p${w.p}">${esc(g)}</div><div class="f">${esc(w.fr)}</div></div>`;
+  }
+  h += `</div><p class="src">${esc(WBW_SRC)}</p>`;
+  body.innerHTML = h;
+  const on = $('.wc.on', body); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+async function loadTrad(id) {
+  if (!TR[id]) TR[id] = getJSON(`data/trad/${id}.json`).catch(e => { delete TR[id]; throw e; });
+  return TR[id];
+}
+async function renderTrad(body) {
+  const key = V.key;
+  let h = '<div class="seg">' + TRADS.map(t => `<button class="chip${t.id === S.trad ? ' on' : ''}" data-trad="${t.id}">${esc(t.name)}</button>`).join('') + '</div>';
+  try {
+    const tr = await loadTrad(S.trad);
+    if (key !== V.key) return;
+    const t = TRADS.find(x => x.id === S.trad);
+    h += `<div class="trtext">${esc(tr[vIndex(V.s, V.a)])}</div><p class="src">${esc(t.src)}</p>`;
+  } catch { h += '<div class="note">Traduction indisponible hors ligne : lancez le téléchargement dans Réglages.</div>'; }
+  body.innerHTML = h;
+}
+
+async function getTafsir(id, s) {
+  const k = id + '/' + s;
+  if (!TAFC.has(k)) {
+    TAFC.set(k, getJSON(`data/tafsir/${id}/${s}.json`).catch(e => { TAFC.delete(k); throw e; }));
+    if (TAFC.size > 40) TAFC.delete(TAFC.keys().next().value);
+  }
+  return TAFC.get(k);
+}
+function fmtTafsir(t) {
+  let h = esc(t)
+    .replace(/\[\[(.+?)\]\]/g, '<span class="fn">[$1]</span>')
+    .replace(/\{([^{}\n]{1,600})\}/g, '<span class="q">{$1}</span>')
+    .replace(/﴿([^﴾\n]{1,600})﴾/g, '<span class="q">﴿$1﴾</span>');
+  return h.split(/\n+/).filter(x => x.trim()).map(x => `<p>${x}</p>`).join('');
+}
+async function renderTafsir(body) {
+  const key = V.key, id = S.tafsir;
+  const T = TAFSIRS.find(x => x.id === id) || TAFSIRS[0];
+  const dl = store.get('dl', {});
+  let h = '<div class="seg">' + TAFSIRS.map(t => `<button class="chip${t.id === T.id ? ' on' : ''}" data-taf="${t.id}">${esc(t.name)}</button>`).join('') + '</div>';
+  body.innerHTML = h + '<p class="loading">Chargement…</p>';
+  try {
+    const d = await getTafsir(T.id, V.s);
+    if (key !== V.key || id !== S.tafsir) return;
+    let txt = d[V.a], note = '';
+    if (txt && txt.startsWith('=')) {
+      const a0 = +txt.slice(1); let a1 = V.a;
+      while (d[a1 + 1] === '=' + a0) a1++;
+      note = `<div class="note">${esc(T.name)} commente ensemble les versets ${a0} à ${a1}.</div>`;
+      txt = d[a0];
+    } else if (txt && d[V.a + 1] === '=' + V.a) {
+      let a1 = V.a; while (d[a1 + 1] === '=' + V.a) a1++;
+      note = `<div class="note">${esc(T.name)} commente ensemble les versets ${V.a} à ${a1}.</div>`;
+    }
+    if (!txt) h += `<div class="note">Pas de commentaire pour ce verset dans ${esc(T.name)}.</div>`;
+    else h += note + `<div class="${T.lang === 'ar' ? 'taf ar' : 'trtext tfr'}">${fmtTafsir(txt)}</div>`;
+    if (!T.core && !dl[T.id]) h += `<div class="note">Ce tafsir n'est pas encore enregistré sur l'appareil. <button class="btn ghost" data-dltaf="${T.id}" style="margin-top:8px">Le télécharger pour le hors-ligne</button></div>`;
+    h += `<p class="src">${esc(T.name)} — ${esc(T.sub)}</p>`;
+  } catch {
+    if (key !== V.key) return;
+    h += `<div class="note">${esc(T.name)} n'est pas disponible sans connexion. Téléchargez-le une fois (Réglages → Hors ligne) pour le lire partout.</div>`;
+    if (!T.core) h += `<button class="btn" data-dltaf="${T.id}">Télécharger ${esc(T.name)}</button>`;
+  }
+  body.innerHTML = h;
+}
+
+async function verseText() {
+  if (!VERSES) VERSES = await getJSON('data/versets.json');
+  const su = surah(V.s), i = vIndex(V.s, V.a);
+  let t = `${VERSES[i][0]} ﴿${V.a}﴾`;
+  try { const tr = await loadTrad(S.trad); t += '\n\n' + tr[i]; } catch { /* */ }
+  return t + `\n\n(Sourate ${su.tr} ${V.s}:${V.a})`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Copié'); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copié'); } catch { toast('Copie impossible'); }
+    ta.remove();
+  }
+}
+
+function setupSheet() {
+  $('#vClose').onclick = closeSheet;
+  $('#sheetBack').onclick = closeSheet;
+  $('#vPrev').onclick = () => moveVerse(-1);
+  $('#vNext').onclick = () => moveVerse(1);
+  $$('#sheet .tabs button').forEach(b => b.onclick = () => { V.tab = b.dataset.tab; renderTab(); });
+  $('#vStar').onclick = () => {
+    let st = store.get('stars', []);
+    if (st.some(x => x.k === V.key)) { st = st.filter(x => x.k !== V.key); toast('Retiré des favoris'); }
+    else { st.unshift({ k: V.key, t: Date.now() }); toast('Ajouté aux favoris'); }
+    store.set('stars', st); $('#vStar').classList.toggle('on');
+  };
+  $('#vCopy').onclick = async () => copyText(await verseText());
+  $('#vShare').onclick = async () => {
+    const t = await verseText();
+    if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* annulé */ } }
+    else copyText(t);
+  };
+  $('#sbody').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.trad) { S.trad = b.dataset.trad; saveS(); renderTab(); }
+    if (b.dataset.taf) { S.tafsir = b.dataset.taf; saveS(); renderTab(); }
+    if (b.dataset.dltaf) downloadTafsir(b.dataset.dltaf).then(() => renderTab());
+  });
+  // Glisser vers le bas pour fermer (mobile)
+  let y0 = null;
+  $('.grab').addEventListener('pointerdown', e => { y0 = e.clientY; });
+  window.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 60) closeSheet(); y0 = null; });
+}
+
+/* ═════════ Panneaux ═════════ */
+function openPanel(title, tabs, active, render) {
+  $('#pTitle').textContent = title;
+  const pt = $('#pTabs');
+  pt.innerHTML = tabs.map(([id, l]) => `<button data-t="${id}" class="${id === active ? 'on' : ''}">${esc(l)}</button>`).join('');
+  pt.hidden = tabs.length < 2;
+  const show = id => { $$('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === id)); $('#pBody').scrollTop = 0; render(id, $('#pBody')); };
+  pt.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
+  $('#panel').hidden = false; $('#panelBack').hidden = false;
+  show(active);
+}
+function closePanel() { $('#panel').hidden = true; $('#panelBack').hidden = true; $('#pBody').innerHTML = ''; }
+
+/* Sommaire */
+function openIndex(tab = 'sourates') {
+  openPanel('Sommaire', [['sourates', 'Sourates'], ['juz', 'Juz\''], ['marques', 'Marque-pages'], ['favoris', 'Favoris'], ['khatma', 'Khatma']], tab, renderIndex);
+}
+function surahRow(su) {
+  return `<button class="row" data-go="${su.p}"><span class="num"><span>${su.n}</span></span>
+    <span class="rmain"><b>${esc(su.tr)}</b><small>${esc(su.fr)} · ${su.v} versets · ${su.m ? 'mecquoise' : 'médinoise'}</small></span>
+    <span class="rside"><span class="ar">${esc(su.ar)}</span><small>page ${su.p}</small></span></button>`;
+}
+function renderIndex(tab, body) {
+  if (tab === 'sourates') {
+    body.innerHTML = `<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sFilter" placeholder="Nom ou numéro de sourate" autocomplete="off"></div><div class="list" id="sList"></div>`;
+    const draw = q => {
+      const n = compactFr(q.trim());
+      const res = META.surahs.filter(su => !n || String(su.n) === n || compactFr(su.tr + ' ' + su.fr).includes(n) || plainAr(su.ar).includes(plainAr(q.trim())));
+      $('#sList').innerHTML = res.map(surahRow).join('') || '<p class="empty">Aucune sourate trouvée.</p>';
+    };
+    draw('');
+    $('#sFilter').oninput = e => draw(e.target.value);
+  } else if (tab === 'juz') {
+    let h = '<div class="list">';
+    for (const J of META.juz) {
+      const su = surah(J.s);
+      h += `<button class="row" data-go="${J.p}"><span class="num"><span>${J.n}</span></span><span class="rmain"><b>Juz' ${J.n}</b><small>${esc(su.tr)} ${J.s}:${J.a}</small></span><span class="rside"><small>page ${J.p}</small></span></button>`;
+      for (const H of META.hizb.filter(x => juzOf(x.s, x.a) === J.n && (x.q - 1) % 4 === 0)) {
+        h += `<button class="row" data-go="${H.p}" style="padding-left:52px"><span class="rmain"><b style="font-weight:500">${hizbLabel(H.q)}</b><small>${esc(surah(H.s).tr)} ${H.s}:${H.a}</small></span><span class="rside"><small>page ${H.p}</small></span></button>`;
+      }
+    }
+    body.innerHTML = h + '</div>';
+  } else if (tab === 'marques') {
+    const bm = store.get('bookmarks', []);
+    if (!bm.length) { body.innerHTML = '<p class="empty">Aucun marque-page.<br>Touchez l\'icône de marque-page en haut de l\'écran pour marquer la page en cours.</p>'; return; }
+    body.innerHTML = '<div class="list">' + bm.map((b, i) => {
+      const [s, a] = firstVerseOfPage(b.p); const su = surah(s);
+      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-go="${b.p}" style="text-align:left"><b>Page ${b.p} — ${esc(su.tr)}</b><small>${s}:${a} · ${new Date(b.t).toLocaleDateString('fr-FR')}</small></button><button class="ib" data-delbm="${i}" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+    }).join('') + '</div>';
+  } else if (tab === 'favoris') {
+    const st = store.get('stars', []);
+    if (!st.length) { body.innerHTML = '<p class="empty">Aucun verset favori.<br>Touchez un verset, puis « Favori ».</p>'; return; }
+    body.innerHTML = '<div class="list" id="favList"></div>';
+    loadTrad(S.trad).then(tr => {
+      $('#favList').innerHTML = st.map(x => {
+        const [s, a] = x.k.split(':').map(Number);
+        return `<div class="row"><button class="rmain" data-verse="${x.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${x.k}</b><div class="snip">${esc((tr[vIndex(s, a)] || '').slice(0, 180))}</div></button><button class="ib" data-delstar="${x.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+      }).join('');
+    }).catch(() => {
+      $('#favList').innerHTML = st.map(x => `<button class="row" data-verse="${x.k}"><span class="rmain"><b>${esc(surah(+x.k.split(':')[0]).tr)} ${x.k}</b></span></button>`).join('');
+    });
+  } else if (tab === 'khatma') renderKhatma(body);
+}
+
+/* Khatma */
+function trackKhatma(p) {
+  const k = store.get('khatma', null);
+  if (!k || k.done) return;
+  if (p > k.reached && p <= k.reached + 4) {
+    k.reached = p;
+    if (p >= 604) { k.done = Date.now(); toast('Khatma terminée. Qu\'Allah l\'accepte de vous.', 5000); }
+    store.set('khatma', k);
+  }
+}
+function renderKhatma(body) {
+  const k = store.get('khatma', null);
+  if (!k) {
+    body.innerHTML = `<p class="about">Fixez une durée pour terminer la lecture du Coran. L'appli calcule chaque jour la page à atteindre et suit votre progression quand vous lisez les pages dans l'ordre.</p>
+      <div class="sect">Terminer en</div><div class="seg2" id="kDays">${[7, 10, 15, 20, 30, 40, 60].map(d => `<button data-d="${d}" class="${d === 30 ? 'on' : ''}">${d} j</button>`).join('')}</div>
+      <div class="sect">Commencer</div><div class="seg2" id="kFrom"><button data-f="1" class="on">Page 1</button><button data-f="${curPages()[0]}">Page actuelle (${curPages()[0]})</button></div>
+      <p style="margin-top:20px"><button class="btn" id="kStart">Commencer la khatma</button></p>`;
+    let days = 30, from = 1;
+    $('#kDays').onclick = e => { const b = e.target.closest('button'); if (!b) return; days = +b.dataset.d; $$('#kDays button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('#kFrom').onclick = e => { const b = e.target.closest('button'); if (!b) return; from = +b.dataset.f; $$('#kFrom button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('#kStart').onclick = () => { store.set('khatma', { start: Date.now(), days, reached: from - 1 }); renderKhatma(body); };
+    return;
+  }
+  const dayMs = 864e5;
+  const elapsed = Math.floor((Date.now() - k.start) / dayMs);
+  const left = Math.max(1, k.days - elapsed);
+  const rest = 604 - k.reached;
+  const goal = Math.min(604, k.reached + Math.ceil(rest / left));
+  const pct = Math.round(k.reached / 604 * 100);
+  body.innerHTML = k.done
+    ? `<p class="about"><b>Khatma terminée</b> le ${new Date(k.done).toLocaleDateString('fr-FR')}. Qu'Allah l'accepte de vous.</p><p><button class="btn" id="kReset">Nouvelle khatma</button></p>`
+    : `<div class="set"><div><b>${pct} % — page ${k.reached} sur 604</b><small>Jour ${elapsed + 1} sur ${k.days} · ${left} jour${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}</small><div class="bar-p"><i style="width:${pct}%"></i></div></div></div>
+       <div class="note" style="margin-top:14px">Objectif du jour : lire jusqu'à la <b>page ${goal}</b> (${goal - k.reached} page${goal - k.reached > 1 ? 's' : ''}).</div>
+       <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-go="${Math.min(604, k.reached + 1)}">Continuer à la page ${Math.min(604, k.reached + 1)}</button>
+       <button class="btn ghost" id="kHere">J'en suis à la page ${curPages().slice(-1)[0]}</button></p>
+       <p><button class="btn ghost" id="kReset">Arrêter la khatma</button></p>`;
+  const r = $('#kReset', body); if (r) r.onclick = () => { if (k.done || confirm('Arrêter la khatma en cours ?')) { store.set('khatma', null); renderKhatma(body); } };
+  const hb = $('#kHere', body); if (hb) hb.onclick = () => { k.reached = curPages().slice(-1)[0]; store.set('khatma', k); renderKhatma(body); };
+}
+
+/* Recherche */
+function openSearch() {
+  openPanel('Rechercher', [], 'r', (_, body) => {
+    body.innerHTML = `<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" placeholder="2:255, page, sourate, mot arabe ou français" autocomplete="off" enterkeyhint="search"></div><div id="res" class="list"><p class="empty">Exemples : <b>2:255</b> · <b>page 300</b> · <b>Maryam</b> · <b>الرحمن</b> · <b>miséricorde</b></p></div>`;
+    let t; const q = $('#q');
+    q.oninput = () => { clearTimeout(t); t = setTimeout(() => runSearch(q.value), 250); };
+    setTimeout(() => q.focus(), 50);
+  });
+}
+async function runSearch(raw) {
+  const res = $('#res'); if (!res) return;
+  const q = raw.trim();
+  if (!q) { res.innerHTML = ''; return; }
+  let h = '';
+  const mv = q.match(/^(\d{1,3})\s*[:.,\s]\s*(\d{1,3})$/);
+  if (mv) {
+    const s = +mv[1], a = +mv[2];
+    if (s >= 1 && s <= 114 && a >= 1 && a <= surah(s).v) h += `<button class="row" data-verse="${s}:${a}"><span class="rmain"><b>${esc(surah(s).tr)}, verset ${a}</b><small>Aller au verset ${s}:${a}</small></span></button>`;
+  }
+  const mp = q.match(/^(?:p(?:age)?\.?\s*)?(\d{1,3})$/i);
+  if (mp && +mp[1] >= 1 && +mp[1] <= 604) h += `<button class="row" data-go="${+mp[1]}"><span class="rmain"><b>Page ${+mp[1]}</b><small>Ouvrir la page</small></span></button>`;
+  const n = plainFr(q);
+  const isAr = /[؀-ۿ]/.test(q);
+  const cn = compactFr(q);
+  const sus = META.surahs.filter(su => (!isAr && cn.length >= 2 && compactFr(su.tr + ' ' + su.fr).includes(cn)) || (isAr && plainAr(su.ar).includes(plainAr(q))) || (/^\d+$/.test(q) && su.n === +q));
+  h += sus.slice(0, 6).map(surahRow).join('');
+  res.innerHTML = h + '<p class="empty">Recherche dans le texte…</p>';
+  let hits = [], label = '';
+  try {
+    if (isAr) {
+      if (!VERSES) VERSES = await getJSON('data/versets.json');
+      const pq = plainAr(q);
+      if (pq.length >= 2) VERSES.forEach((v, i) => { if (hits.length < 300 && v[1].includes(pq)) hits.push([i, v[0]]); });
+      label = 'dans le texte arabe';
+    } else if (n.length >= 3 && !mv && !mp) {
+      const tr = await loadTrad(S.trad);
+      tr.forEach((t, i) => { if (hits.length < 300 && plainFr(t).includes(n)) hits.push([i, t]); });
+      label = 'dans la traduction';
+    }
+  } catch { /* données pas encore disponibles */ }
+  if ($('#q')?.value.trim() !== q) return;
+  if (hits.length) {
+    h += `<div class="sect">${hits.length >= 300 ? '300+' : hits.length} résultat${hits.length > 1 ? 's' : ''} ${label}</div>`;
+    h += hits.map(([i, t]) => {
+      const [s, a] = vFromIndex(i);
+      let snip = esc(t.length > 220 ? t.slice(0, 220) + '…' : t);
+      if (!isAr) {
+        const pos = plainFr(t).indexOf(n);
+        if (pos >= 0 && pos + n.length <= 220) snip = esc(t.slice(0, pos)) + '<mark>' + esc(t.slice(pos, pos + n.length)) + '</mark>' + esc(t.slice(pos + n.length, 220)) + (t.length > 220 ? '…' : '');
+      }
+      return `<button class="row" data-verse="${s}:${a}"><span class="rmain"><b>${esc(surah(s).tr)} ${s}:${a}</b><div class="snip${isAr ? ' ar' : ''}">${snip}</div></span></button>`;
+    }).join('');
+  } else if (!h) h = '<p class="empty">Aucun résultat.</p>';
+  res.innerHTML = h;
+}
+
+/* Marque-page */
+function bookmarkDialog() {
+  const ps = curPages();
+  let bm = store.get('bookmarks', []);
+  const ex = bm.find(b => ps.includes(b.p));
+  const p = ex ? ex.p : ps[0];
+  let c = ex ? ex.c : COLORS[0];
+  dialog(`<h3>${ex ? 'Modifier le marque-page' : 'Marquer la page ' + p}</h3>
+    <div class="colors">${COLORS.map(x => `<button data-c="${x}" style="background:${x}" class="${x === c ? 'on' : ''}" aria-label="Couleur"></button>`).join('')}</div>
+    <div class="acts">${ex ? '<button class="btn ghost" data-a="del">Supprimer</button>' : ''}<button class="btn ghost" data-a="close">Annuler</button><button class="btn" data-a="ok">Enregistrer</button></div>`,
+    (a, d) => {
+      if (a === 'ok') { bm = bm.filter(b => b.p !== p); bm.unshift({ p, c, t: Date.now() }); store.set('bookmarks', bm); toast('Marque-page enregistré'); }
+      if (a === 'del') { store.set('bookmarks', bm.filter(b => b.p !== p)); toast('Marque-page supprimé'); }
+      updateBars(); return true;
+    },
+    d => { $('.colors', d).onclick = e => { const b = e.target.closest('button'); if (!b) return; c = b.dataset.c; $$('.colors button', d).forEach(x => x.classList.toggle('on', x === b)); }; });
+}
+
+/* Dialogue générique */
+function dialog(html, onAction, onOpen) {
+  const d = $('#dialog'); d.innerHTML = html; d.hidden = false; $('#dialogBack').hidden = false;
+  const close = () => { d.hidden = true; $('#dialogBack').hidden = true; };
+  d.onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'close') return close();
+    if (onAction(b.dataset.a, d) !== false) close();
+  };
+  $('#dialogBack').onclick = close;
+  onOpen?.(d);
+}
+
+/* ═════════ Hors ligne ═════════ */
+const DATA_CACHE = 'qa-data-v1';
+const tafCache = id => 'qa-taf-' + id;
+let SIZES = null;
+const DL = { running: false, done: 0, total: 0, bytes: 0 };
+
+function coreList() {
+  const L = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'data/trad/rashid.json', 'data/trad/hamidullah.json',
+    'data/tafsir/tailles.json', 'fonts/p/bsml.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
+  for (let p = 1; p <= 604; p++) L.push(`fonts/p/${p}.woff2`);
+  return L;
+}
+const tafList = id => Array.from({ length: 114 }, (_, i) => `data/tafsir/${id}/${i + 1}.json`);
+
+async function fetchAll(cacheName, urls, onStep) {
+  const c = await caches.open(cacheName);
+  let i = 0, failed = 0;
+  const worker = async () => {
+    while (i < urls.length) {
+      const u = abs(urls[i++]);
+      try {
+        if (!(await c.match(u))) {
+          let r;
+          for (let k = 0; k < 3; k++) { try { r = await fetch(u, { cache: 'no-cache' }); if (r.ok) break; } catch { r = null; } await sleep(800 * (k + 1)); }
+          if (!r || !r.ok) throw new Error('échec');
+          await c.put(u, r);
+        }
+      } catch { failed++; }
+      onStep?.();
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return failed;
+}
+
+async function downloadCore() {
+  if (DL.running || !('caches' in window)) return;
+  DL.running = true; store.set('coreStarted', true);
+  try { await navigator.storage?.persist?.(); } catch { /* */ }
+  const core = coreList(), tafs = TAFSIRS.filter(t => t.core);
+  DL.total = core.length + tafs.length * 114; DL.done = 0;
+  const prog = () => {
+    DL.done++;
+    const pct = Math.floor(DL.done / DL.total * 100);
+    const t = $('#toast'); t.textContent = `Préparation hors ligne… ${pct} %`; t.className = 'show progress';
+    const bar = $('#coreBar'); if (bar) { bar.style.width = pct + '%'; $('#coreTxt').textContent = `Téléchargement… ${pct} %`; }
+  };
+  let failed = await fetchAll(DATA_CACHE, core, prog);
+  for (const t of tafs) failed += await fetchAll(tafCache(t.id), tafList(t.id), prog);
+  DL.running = false;
+  if (failed) { store.set('core', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
+  else { store.set('core', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
+  if (!$('#panel').hidden && $('#offBox')) renderOffline($('#offBox'));
+}
+
+async function downloadTafsir(id) {
+  const T = TAFSIRS.find(t => t.id === id);
+  if (!('caches' in window)) return;
+  if (!navigator.onLine) { toast('Connexion nécessaire pour télécharger'); return; }
+  let done = 0;
+  const box = $(`[data-tafrow="${id}"] small`);
+  const failed = await fetchAll(tafCache(id), tafList(id), () => {
+    done++; const pct = Math.floor(done / 114 * 100);
+    toast(`${T.name} : ${pct} %`, 0); $('#toast').className = 'show progress';
+    if (box) box.textContent = `Téléchargement… ${pct} %`;
+  });
+  const dl = store.get('dl', {});
+  if (failed) { delete dl[id]; toast(`${T.name} : téléchargement incomplet, réessayez.`, 4000); }
+  else { dl[id] = true; toast(`${T.name} est disponible hors ligne ✓`, 3000); }
+  store.set('dl', dl);
+  if ($('#offBox')) renderOffline($('#offBox'));
+}
+async function deleteTafsir(id) {
+  await caches.delete(tafCache(id));
+  const dl = store.get('dl', {}); delete dl[id]; store.set('dl', dl);
+  [...TAFC.keys()].filter(k => k.startsWith(id + '/')).forEach(k => TAFC.delete(k));
+  if ($('#offBox')) renderOffline($('#offBox'));
+}
+
+async function renderOffline(box) {
+  if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
+  const core = store.get('core', false), dl = store.get('dl', {});
+  let est = '';
+  try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
+  let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 140 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Wi-Fi conseillé.'}</small>
+    ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
+    ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
+  h += '<div class="sect">Tafsirs supplémentaires</div>';
+  for (const T of TAFSIRS.filter(t => !t.core)) {
+    const sz = SIZES[T.id] ? mo(SIZES[T.id]) : '';
+    h += `<div class="set" data-tafrow="${T.id}"><div><b>${esc(T.name)}</b><small>${esc(T.sub)} · ${sz}${dl[T.id] ? ' · <span class="ok">hors ligne ✓</span>' : ''}</small></div>
+      ${dl[T.id] ? `<button class="btn ghost" data-deltaf="${T.id}">Supprimer</button>` : `<button class="btn" data-gettaf="${T.id}">Télécharger</button>`}</div>`;
+  }
+  h += `<p class="src">${esc(est)}</p>`;
+  box.innerHTML = h;
+  const cb = $('#coreBtn', box); if (cb) cb.onclick = () => { if (!navigator.onLine) return toast('Connexion nécessaire'); downloadCore(); renderOffline(box); };
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.gettaf) { b.disabled = true; downloadTafsir(b.dataset.gettaf); }
+    if (b.dataset.deltaf) deleteTafsir(b.dataset.deltaf);
+  };
+}
+
+/* Réglages */
+function openSettings(tab = 'affichage') {
+  openPanel('Réglages', [['affichage', 'Affichage'], ['offline', 'Hors ligne'], ['apropos', 'Sources']], tab, (t, body) => {
+    if (t === 'offline') { body.innerHTML = '<div id="offBox"></div>'; renderOffline($('#offBox')); return; }
+    if (t === 'apropos') { body.innerHTML = ABOUT; return; }
+    const seg = (id, opts, val) => `<div class="seg2" data-set="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    body.innerHTML = `
+      <div class="set"><div><b>Thème</b></div>${seg('theme', [['auto', 'Auto'], ['light', 'Clair'], ['sepia', 'Sépia'], ['dark', 'Sombre']], S.theme)}</div>
+      <div class="set"><div><b>Double page</b><small>Sur tablette en paysage et ordinateur, afficher deux pages côte à côte.</small></div><button class="switch${S.double ? ' on' : ''}" data-sw="double" aria-label="Double page"></button></div>
+      <div class="set"><div><b>Taille du texte</b><small>Traductions et tafsirs.</small></div>${seg('fs', [[15, 'A−'], [17, 'A'], [19, 'A+'], [22, 'A++']], S.fs)}</div>
+      <div class="set"><div><b>Garder l'écran allumé</b><small>Pendant la lecture.</small></div><button class="switch${S.wake ? ' on' : ''}" data-sw="wake" aria-label="Écran allumé"></button></div>
+      <div class="sect">Par défaut</div>
+      <div class="set"><div><b>Traduction</b></div>${seg('trad', TRADS.map(t => [t.id, t.name]), S.trad)}</div>
+      <div class="set"><div><b>Tafsir</b></div></div>${seg('tafsir', TAFSIRS.map(t => [t.id, t.name]), S.tafsir)}`;
+    body.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const sg = b.closest('[data-set]');
+      if (sg) {
+        const k = sg.dataset.set; S[k] = k === 'fs' ? +b.dataset.v : b.dataset.v; saveS();
+        $$('button', sg).forEach(x => x.classList.toggle('on', x === b));
+        if (k === 'theme' || k === 'fs') applyTheme();
+      }
+      if (b.dataset.sw) {
+        const k = b.dataset.sw; S[k] = !S[k]; saveS(); b.classList.toggle('on', S[k]);
+        if (k === 'double') { const p = curPages()[0]; measure(); goPage(p); }
+        if (k === 'wake') wake();
+      }
+    };
+  });
+}
+const ABOUT = `<div class="about">
+  <p>Al-Mushaf affiche le Coran page par page selon le Mushaf de Médine, fonctionne sans connexion une fois le téléchargement terminé, et ne contient aucune récitation.</p>
+  <div class="sect">Sources</div>
+  <ul>
+    <li><b>Texte du Coran</b> : polices officielles du Complexe du Roi Fahd pour l'impression du Noble Coran (KFGQPC, Mushaf de Médine, police QCF V2) ; mise en page ligne par ligne d'après les données ouvertes <i>mushaf-layout</i>.</li>
+    <li><b>Mot à mot</b> : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française », reproduite sans modification.</li>
+    <li><b>Traductions du sens</b> : Rachid Maach ; Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com.</li>
+    <li><b>Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm</b> (Markaz Tafsîr lil-Dirâsât al-Qur'âniyya), traduction française — QuranEnc.com.</li>
+    <li><b>Tafsirs en arabe</b> : As-Saʿdî, Ibn Kathîr, Al-Muyassar, Al-Baghawî, At-Tabarî, Adwâ' al-Bayân (ach-Chinqîtî) — textes de Quran.com / QUL, via le jeu de données ouvert <i>tafsir_api</i>.</li>
+  </ul>
+  <p class="src">Les textes sont reproduits sans modification. Toute remarque sur une traduction peut être signalée à QuranEnc.com.</p>
+</div>`;
+
+/* Écran allumé */
+let wakeLock = null;
+async function wake() {
+  try {
+    if (S.wake && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
+    else if (!S.wake && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* non pris en charge */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.wake) wake(); });
+
+/* ═════════ Démarrage ═════════ */
+function setupUI() {
+  $('#btnIndex').onclick = () => openIndex();
+  $('#titleBtn').onclick = () => openIndex('sourates');
+  $('#btnSearch').onclick = openSearch;
+  $('#btnSettings').onclick = () => openSettings();
+  $('#btnBookmark').onclick = bookmarkDialog;
+  $('#pClose').onclick = closePanel;
+  $('#panelBack').onclick = closePanel;
+  $('#pBody').addEventListener('click', e => {
+    const g = e.target.closest('[data-go]'), v = e.target.closest('[data-verse]');
+    const db = e.target.closest('[data-delbm]'), ds = e.target.closest('[data-delstar]');
+    if (db) { const bm = store.get('bookmarks', []); bm.splice(+db.dataset.delbm, 1); store.set('bookmarks', bm); renderIndex('marques', $('#pBody')); updateBars(); return; }
+    if (ds) { store.set('stars', store.get('stars', []).filter(x => x.k !== ds.dataset.delstar)); renderIndex('favoris', $('#pBody')); return; }
+    if (g) { closePanel(); closeSheet(); goPage(+g.dataset.go); }
+    if (v) { closePanel(); const [s, a] = v.dataset.verse.split(':').map(Number); goVerse(s, a, true); }
+  });
+  const sl = $('#slider');
+  sl.oninput = () => { $('#bPage').textContent = 'Page ' + sl.value; };
+  sl.onchange = () => goPage(+sl.value);
+  let rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const p = curPages()[0]; measure(); goPage(p); }, 150); });
+  window.addEventListener('online', () => { if (store.get('coreStarted', false) && !store.get('core', false)) downloadCore(); });
+}
+
+function firstRunOffer() {
+  if (store.get('core', false) || !('caches' in window)) return;
+  if (store.get('coreStarted', false)) { if (navigator.onLine) downloadCore(); return; }
+  dialog(`<h3>Lire sans connexion</h3>
+    <p>Pour que le Coran reste lisible partout, même sans réseau, l'appli doit enregistrer sur l'appareil les 604 pages, le mot à mot, les traductions et trois tafsirs (environ 140 Mo).</p>
+    <p class="src">Wi-Fi conseillé. Vous pouvez continuer à lire pendant le téléchargement. Les autres tafsirs se téléchargent un par un dans Réglages → Hors ligne.</p>
+    <div class="acts"><button class="btn ghost" data-a="close">Plus tard</button><button class="btn" data-a="go">Télécharger maintenant</button></div>`,
+    a => { if (a === 'go') downloadCore(); });
+}
+
+async function init() {
+  applyTheme();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try {
+    [META, PAGES] = await Promise.all([getJSON('data/meta.json'), getJSON('data/mushaf.json')]);
+  } catch {
+    $('#track').innerHTML = '<div class="slot"><p class="empty">Impossible de charger le Coran.<br>Connectez-vous une première fois à Internet pour installer l\'appli.</p></div>';
+    return;
+  }
+  META.surahs.forEach((su, i) => { VOFF[i + 1] = VOFF[i] + su.v; });
+  buildWords();
+  setupUI(); setupSheet(); setupGestures();
+  measure();
+  const hash = location.hash.match(/^#(\d{1,3}):(\d{1,3})$/);
+  if (hash) goVerse(+hash[1], +hash[2]);
+  else goPage(store.get('last', 1));
+  if (S.wake) wake();
+  setTimeout(firstRunOffer, 800);
+  setTimeout(() => { if ($('#dialog').hidden && $('#panel').hidden) document.body.classList.add('chrome-off'); }, 3500);
+}
+init();
