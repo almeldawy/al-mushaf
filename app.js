@@ -1130,15 +1130,15 @@ const MOTIV = [
   { t: 'Cheikh Muhammad ibn Sâlih Al-ʿUthaymîn — Récompensé, même sans comprendre',
     ar: 'قال الشيخ محمد بن صالح العثيمين رحمه الله: «فالإنسان مأجور على قراءته سواء أفهم معناه أم لم يفهم .. ولكن لا ينبغي للمؤمن أن يقرأ دون أن يسعى لأن يفهم معناه».',
     fr: 'Cheikh Muhammad ibn Sâlih Al-ʿUthaymîn (qu\'Allah lui fasse miséricorde) a dit : « L\'homme est récompensé pour sa lecture, qu\'il en comprenne le sens ou non… Mais le croyant ne doit pas lire sans chercher à en comprendre le sens. »',
-    src: 'Liqâ\' al-Bâb al-Maftûh, cité par IslamQA (question n° 4040).' },
+    src: 'Liqâ\' al-Bâb al-Maftûh.' },
   { t: 'Cheikh Al-ʿUthaymîn — Dix bonnes actions par lettre',
     ar: 'قال الشيخ محمد بن صالح العثيمين رحمه الله: «أيها الناس: اتقوا الله تعالى، وأكثروا من قراءة القرآن في هذا الشهر يعظم الله لكم بذلك الأجر؛ لأن في كل حرف من القرآن عشر حسنات».',
     fr: 'Cheikh Al-ʿUthaymîn (qu\'Allah lui fasse miséricorde) a dit dans un sermon de Ramadan : « Ô gens ! Craignez Allah — exalté soit-Il — et lisez abondamment le Coran durant ce mois : Allah augmentera ainsi votre récompense, car pour chaque lettre du Coran il y a dix bonnes actions. »',
-    src: 'Sermon « Fadl qirâ\'at al-Qur\'ân » (Le mérite de la lecture du Coran), khutabaa.com (n° 8393).' },
+    src: 'Sermon « Fadl qirâ\'at al-Qur\'ân » (Le mérite de la lecture du Coran).' },
   { t: 'Cheikh Sâlih Al-Fawzân — Ramadan, le mois du Coran',
     ar: 'قال الشيخ صالح بن فوزان الفوزان حفظه الله: «فاختصاص إنزاله في هذا الشهر يقتضي اختصاصه بفضل التلاوة فيه، ولهذا كان النبي صلى الله عليه وسلم يخص هذا الشهر بمزيد من تلاوة القرآن».',
     fr: `Cheikh Sâlih Al-Fawzân (qu'Allah le préserve) a dit : « Le fait que le Coran ait été révélé précisément en ce mois implique que sa récitation y ait un mérite particulier ; c'est pourquoi le Prophète ${SAW} réservait à ce mois davantage de récitation du Coran. »`,
-    src: 'Sermon sur l\'effort durant les dix dernières nuits de Ramadan, khutabaa.com.' }
+    src: 'Sermon sur l\'effort durant les dix dernières nuits de Ramadan.' }
 ];
 const nbsp = s => s.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 function renderMotiv(body) {
