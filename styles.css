@@ -145,7 +145,8 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .chip.on svg { fill: currentColor; }
 .chip .dot { width: 11px; height: 11px; }
-@media (max-width: 440px) { .sactions .lbl { display: none; } .sactions .chip { padding: 7px 11px; } }
+.sactions .lbl { display: none; }
+.sactions .chip { padding: 7px 12px; }
 .tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); flex: none; overflow-x: auto; scrollbar-width: none; }
 .tabs button { padding: 10px 9px; font-size: 14px; color: var(--muted); border-bottom: 2.5px solid transparent; white-space: nowrap; }
 .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
@@ -234,6 +235,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
   .sheet { left: auto; top: 0; bottom: 0; width: 440px; height: auto; border-radius: 20px 0 0 20px; animation: side .25s ease; }
   @keyframes side { from { transform: translateX(30%); opacity: 0; } }
   .grab { display: none; }
+  body.side-open #reader, body.side-open #bottombar, body.side-open #topbar { right: 440px; }
   .panel { inset: 4vh auto 4vh 50%; transform: translateX(-50%); width: 620px; border-radius: 22px; box-shadow: var(--shadow); }
   .wc { flex-basis: calc(25% - 8px); }
 }

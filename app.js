@@ -135,7 +135,7 @@ function measure() {
   else if (W <= avH * 0.75) { R.pw = W; R.ph = avH; }
   else { R.pw = Math.min(W, Math.max(avH * 0.66, 480)); R.ph = Math.max(avH, R.pw / 0.66); }
   R.W = W; R.H = H;
-  const key = Math.round(R.pw) + 'x' + Math.round(R.ph);
+  const key = R.mode + ':' + Math.round(R.pw) + 'x' + Math.round(R.ph);
   if (key !== R.sizeKey) { R.sizeKey = key; PCACHE.clear(); }
 }
 
@@ -164,6 +164,15 @@ function buildPage(p) {
   return el;
 }
 
+// Taille du texte identique d'une page à l'autre (comme un vrai mushaf) :
+// largeur de référence = 19,43 em (90 % des pages) ; les pages plus larges sont légèrement réduites.
+const REF_EM = 19.43;
+function pageEm(p) {
+  if (p <= 2) return 12.6;
+  let e = Math.max(REF_EM, META.pw[p - 1]);
+  if (R.mode === 2) { const q = p % 2 ? p + 1 : p - 1; if (q > 2 && q <= 604) e = Math.max(e, META.pw[q - 1]); }
+  return e;
+}
 async function fitPage(el) {
   const p = +el.dataset.p;
   try { await pageFont(p); } catch { el.querySelector('.lines').innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; return; }
@@ -173,16 +182,15 @@ async function fitPage(el) {
   const tl = rows.filter(r => r.classList.contains('line'));
   lines.style.fontSize = '20px';
   lines.classList.add('measure');
-  const nat = tl.map(r => r.getBoundingClientRect().width);
+  const nat = tl.map(r => r.getBoundingClientRect().width / 20);
   lines.classList.remove('measure');
-  const maxNat = Math.max(...nat, 1);
   const cw = lines.clientWidth, ch = lines.clientHeight;
-  let F = 20 * cw / maxNat * 0.985;
+  let F = cw / Math.max(pageEm(p), ...nat) * 0.985;
   const opening = p <= 2;
-  if (opening) F = Math.min(F * 0.82, ch / (rows.length * 2.1));
-  else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.58));
+  if (opening) F = Math.min(F * 0.95, ch / (rows.length * 2.1));
+  else F = Math.min(F, ch / (Math.max(rows.length, 15) * 1.62));
   lines.style.fontSize = F + 'px';
-  if (!opening) tl.forEach((r, i) => r.classList.toggle('short', nat[i] < maxNat * 0.62));
+  if (!opening) tl.forEach((r, i) => r.classList.toggle('short', nat[i] < REF_EM * 0.62));
   el.dataset.fit = '1';
 }
 
@@ -332,8 +340,12 @@ function setupGestures() {
     else if (e.key === 'ArrowRight') step(-1);
     else if (e.key === 'Escape') { closeMenu(); closeSheet(); }
   });
+  let wheelT = 0;
   rd.addEventListener('wheel', e => {
-    if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) step(e.deltaX < 0 ? 1 : -1);
+    const now = Date.now(); if (now - wheelT < 450) return;
+    if (Math.abs(e.deltaX) > 30 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { wheelT = now; step(e.deltaX < 0 ? 1 : -1); return; }
+    const slot = e.target.closest('.slot');
+    if (Math.abs(e.deltaY) > 30 && slot && slot.scrollHeight <= slot.clientHeight + 2) { wheelT = now; step(e.deltaY > 0 ? 1 : -1); }
   }, { passive: true });
 }
 // Toucher court : affiche ou masque la barre du haut (et ferme le panneau du verset s'il est ouvert)
@@ -355,6 +367,22 @@ function highlight(k) {
   if (k) $$(`#track .w[data-k="${k}"]`).forEach(w => w.classList.add('sel'));
 }
 
+/* Bouton « retour » du téléphone : ferme le menu / panneau ouvert au lieu de quitter l'appli */
+let OV = false;
+const anyOpen = () => !$('#dialog').hidden || !$('#vmenu').hidden || !$('#panel').hidden || !$('#sheet').hidden;
+function ovOpen() { if (!OV) { OV = true; try { history.pushState({ ov: 1 }, ''); } catch { /* */ } } }
+function ovClosed() {
+  setTimeout(() => { if (OV && !anyOpen()) { OV = false; if (history.state && history.state.ov) history.back(); } }, 0);
+}
+window.addEventListener('popstate', () => {
+  if (!OV) return;
+  OV = false;
+  if (!$('#dialog').hidden) { $('#dialog').hidden = true; $('#dialogBack').hidden = true; }
+  if (!$('#vmenu').hidden) closeMenu();
+  if (!$('#panel').hidden) closePanel();
+  if (!$('#sheet').hidden) closeSheet();
+});
+
 /* ═════════ Panneau du verset ═════════ */
 const V = { key: null, s: 0, a: 0, wi: 0, tab: 'mots' };
 
@@ -365,7 +393,10 @@ function openVerse(s, a, wi = 0) {
   $('#vSub').textContent = `${su.fr} · verset ${a}/${su.v}`;
   $('#vStar').classList.toggle('on', store.get('stars', []).some(x => x.k === V.key));
   markChip();
-  $('#sheet').hidden = false;
+  $('#sheet').hidden = false; ovOpen();
+  if (innerWidth >= 900 && !document.body.classList.contains('side-open')) {
+    document.body.classList.add('side-open'); const p0 = curPages()[0]; measure(); goPage(p0);
+  }
   highlight(V.key);
   // Si le verset est sur une autre page que celle affichée, on y va
   const w = WORDS.get(V.key);
@@ -391,7 +422,7 @@ function openMenu(s, a, wi = 0) {
       <button data-ma="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copier</span></button>
       <button data-ma="share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Partager</span></button>
     </div>`;
-  m.hidden = false;
+  m.hidden = false; ovOpen();
   placeMenu();
   loadTrad(S.trad).then(tr => { if (V.key === s + ':' + a && !m.hidden) { $('.vm-tr', m).textContent = tr[vIndex(s, a)]; placeMenu(); } })
     .catch(() => { $('.vm-tr', m).remove(); });
@@ -415,6 +446,7 @@ function placeMenu() {
 function closeMenu(keepSel) {
   $('#vmenu').hidden = true;
   if (!keepSel) { V.key = null; highlight(null); }
+  ovClosed();
 }
 function setupMenu() {
   $('#vmenu').addEventListener('click', async e => {
@@ -471,7 +503,11 @@ function verseMarkDialog() {
 }
 function closeSheet() {
   $('#sheet').hidden = true; $('#sheetBack').hidden = true;
+  if (document.body.classList.contains('side-open')) {
+    document.body.classList.remove('side-open'); const p0 = curPages()[0]; measure(); goPage(p0);
+  }
   V.key = null; highlight(null);
+  ovClosed();
 }
 function moveVerse(d) {
   let i = vIndex(V.s, V.a) + d;
@@ -624,10 +660,10 @@ function openPanel(title, tabs, active, render) {
   pt.hidden = tabs.length < 2;
   const show = id => { $$('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === id)); $('#pBody').scrollTop = 0; render(id, $('#pBody')); };
   pt.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
-  $('#panel').hidden = false; $('#panelBack').hidden = false;
+  $('#panel').hidden = false; $('#panelBack').hidden = false; ovOpen();
   show(active);
 }
-function closePanel() { $('#panel').hidden = true; $('#panelBack').hidden = true; $('#pBody').innerHTML = ''; }
+function closePanel() { $('#panel').hidden = true; $('#panelBack').hidden = true; $('#pBody').innerHTML = ''; ovClosed(); }
 
 /* Sommaire */
 function openIndex(tab = 'sourates') {
@@ -819,8 +855,8 @@ function bookmarkDialog() {
 
 /* Dialogue générique */
 function dialog(html, onAction, onOpen) {
-  const d = $('#dialog'); d.innerHTML = html; d.hidden = false; $('#dialogBack').hidden = false;
-  const close = () => { d.hidden = true; $('#dialogBack').hidden = true; };
+  const d = $('#dialog'); d.innerHTML = html; d.hidden = false; $('#dialogBack').hidden = false; ovOpen();
+  const close = () => { d.hidden = true; $('#dialogBack').hidden = true; ovClosed(); };
   d.onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'close') return close();
@@ -1026,7 +1062,17 @@ function firstRunOffer() {
 
 async function init() {
   applyTheme();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadSW || reloading) return;
+      reloading = true;
+      if (anyOpen()) toast('Nouvelle version installée : elle s\'appliquera à la prochaine ouverture.', 4000);
+      else location.reload();
+    });
+  }
   try {
     [META, PAGES] = await Promise.all([getJSON('data/meta.json'), getJSON('data/mushaf.json')]);
   } catch {
