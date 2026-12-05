@@ -53,10 +53,10 @@ function buildWords() {
   WORDS = new Map();
   PAGES.forEach((lines, pi) => lines.forEach(L => {
     if (L.t !== 'l') return;
-    for (const [loc, g, ar, fr] of L.w) {
+    for (const [loc, g, ar, fr, c] of L.w) {
       const k = loc.slice(0, loc.lastIndexOf(':'));
       if (!WORDS.has(k)) WORDS.set(k, []);
-      WORDS.get(k).push({ g, ar, fr, p: pi + 1, i: +loc.slice(loc.lastIndexOf(':') + 1) });
+      WORDS.get(k).push({ g, ar, fr, c, p: pi + 1, i: +loc.slice(loc.lastIndexOf(':') + 1) });
     }
   }));
 }
@@ -88,17 +88,28 @@ const compactFr = t => plainFr(t).replace(/\s+/g, '');
 
 /* ───────── Polices des pages ───────── */
 const FONTS = new Map();
-// Police unique du Mushaf : KFGQPC Uthmanic Hafs v22 (édition récente du Mushaf de Médine)
-function pageFont() {
-  if (!FONTS.has(0)) {
-    const f = new FontFace('QHafs', 'url(fonts/ui/hafs.woff2)', { display: 'block' });
+// Polices du Mushaf de Médine 1441 H (QCF4, calligraphie d'Uthman Taha, Complexe du Roi Fahd).
+// Elles ne sont pas copiées dans l'appli : elles viennent du CDN public du paquet quran-qcf4
+// et restent ensuite enregistrées sur l'appareil (lecture hors ligne).
+const QCF4_CDN = store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/');
+const QBSML = 'QCF4_QBSML';
+const fontUrl = name => QCF4_CDN + name + (name === QBSML ? '.woff2' : '_W.woff2');
+const fam = p => META.ff[p - 1];
+function loadFont(name) {
+  if (!FONTS.has(name)) {
+    const f = new FontFace(name, `url(${fontUrl(name)})`, { display: 'block' });
     const pr = f.load().then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
-      .catch(e => { FONTS.delete(0); throw e; });
-    FONTS.set(0, pr);
+      .catch(e => { FONTS.delete(name); throw e; });
+    FONTS.set(name, pr);
   }
-  return FONTS.get(0);
+  return FONTS.get(name);
 }
-const stripNum = g => g.replace(/\u00a0[\u0660-\u0669]+$/, '').replace(/^[\u06DE\u06E9]\u00a0/, '');
+const fontsReady = p => FONTS.get(fam(p))?.done && FONTS.get(QBSML)?.done && (PAGES[p - 1] || []).every(L => L.t !== 'b' || FONTS.get(L.f)?.done);
+function pageFont(p) {
+  if (!META) return Promise.resolve();
+  const extra = (PAGES?.[(p || 1) - 1] || []).filter(L => L.t === 'b').map(L => loadFont(L.f));
+  return Promise.all([loadFont(fam(p || 1)), loadFont(QBSML), ...extra]);
+}
 
 /* ───────── Thème ───────── */
 function applyTheme() {
@@ -153,10 +164,10 @@ function buildPage(p) {
   el.dataset.p = p;
   const [fs, fa] = firstVerseOfPage(p);
   const q = quarterOf(fs, fa);
-  let h = `<div class="pmeta"><span class="ar">${esc(surah(fs).ar)}</span><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span></div><div class="lines" style="font-family:QHafs">`;
+  let h = `<div class="pmeta"><span class="ar">${esc(surah(fs).ar)}</span><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span></div><div class="lines" style="font-family:${fam(p)}">`;
   for (const L of PAGES[p - 1]) {
-    if (L.t === 'h') h += `<div class="sh"><span>سُورَةُ ${esc(surah(L.s).ar)}</span></div>`;
-    else if (L.t === 'b') h += `<div class="basmala">${esc(L.g)}</div>`;
+    if (L.t === 'h') h += `<div class="sh"><span style="font-family:${QBSML}">${esc(L.g)}</span></div>`;
+    else if (L.t === 'b') h += `<div class="basmala" style="font-family:${L.f}">${esc(L.g)}</div>`;
     else {
       h += '<div class="line">';
       for (const [loc, g] of L.w) {
@@ -172,9 +183,9 @@ function buildPage(p) {
   return el;
 }
 
-// Taille du texte identique sur toutes les pages : largeur de référence 15,5 em (texte plus grand, comme dans les mushafs numériques).
+// Taille du texte identique sur toutes les pages : largeur de référence 16,6 em : les lignes QCF4 font toutes environ 16 em, elles remplissent la page comme dans le Mushaf imprimé.
 // Une ligne plus courte est justifiée par l'espacement des mots ; une ligne plus longue est légèrement resserrée.
-const REF_EM = 15.5;
+const REF_EM = 16.6;
 // Mise en page instantanée : la taille du texte est calculée sans attendre la police (largeurs pré-mesurées),
 // puis la page apparaît en fondu dès que sa police est prête — plus de saut ni de texte qui se réarrange.
 function fitPage(el) {
@@ -203,8 +214,7 @@ function fitPage(el) {
     el.dataset.sized = '1';
   }
   const show = () => { el.classList.add('ready'); el.dataset.fit = '1'; requestAnimationFrame(repaint); };
-  const f = FONTS.get(0);
-  if (f && f.done) { show(); return; }
+  if (fontsReady(p)) { show(); return; }
   pageFont(p).then(show).catch(() => { lines.innerHTML = '<p class="loading">Page non disponible hors ligne pour le moment.</p>'; });
 }
 
@@ -423,13 +433,14 @@ function highlight(k) {
 function repaint() { paintMarks(); highlight(V._hl); }
 
 /* Bouton « retour » du téléphone : ferme le menu / panneau ouvert au lieu de quitter l'appli */
-let OV = false;
+let OV = false, OV_EXPECT = 0;
 const anyOpen = () => !$('#dialog').hidden || !$('#vmenu').hidden || !$('#panel').hidden || !$('#sheet').hidden;
 function ovOpen() { if (!OV) { OV = true; try { history.pushState({ ov: 1 }, ''); } catch { /* */ } } }
 function ovClosed() {
-  setTimeout(() => { if (OV && !anyOpen()) { OV = false; if (history.state && history.state.ov) history.back(); } }, 0);
+  setTimeout(() => { if (OV && !anyOpen()) { OV = false; if (history.state && history.state.ov) { OV_EXPECT++; history.back(); } } }, 0);
 }
 window.addEventListener('popstate', () => {
+  if (OV_EXPECT) { OV_EXPECT--; if (OV && !history.state?.ov) { try { history.pushState({ ov: 1 }, ''); } catch { /* */ } } return; }
   if (!OV) return;
   OV = false;
   if (!$('#dialog').hidden) { $('#dialog').hidden = true; $('#dialogBack').hidden = true; }
@@ -584,11 +595,11 @@ async function renderWords(body) {
   const pages = [...new Set(ws.map(w => w.p))];
   await Promise.all(pages.map(p => pageFont(p).catch(() => {})));
   if (key !== V.key) return;
-  const full = ws.map(w => `<span style="font-family:QHafs">${esc(w.g)}</span>`).join(' ');
+  const full = ws.map(w => `<span style="font-family:${fam(w.p)}">${esc(w.g)}</span>`).join('');
   let h = `<div class="verse-ar">${full}</div><div class="wbw">`;
   for (const w of ws) {
-    const g = stripNum(w.g) || w.ar;
-    h += `<div class="wc${w.i === V.wi ? ' on' : ''}"><div class="g" style="font-family:QHafs">${esc(g)}</div><div class="f">${esc(w.fr)}</div></div>`;
+    const g = w.c ? `<div class="g" style="font-family:${fam(w.p)}">${esc(w.c)}</div>` : `<div class="g ar">${esc(w.ar)}</div>`;
+    h += `<div class="wc${w.i === V.wi ? ' on' : ''}">${g}<div class="f">${esc(w.fr)}</div></div>`;
   }
   h += `</div><p class="src">${esc(WBW_SRC)}</p>`;
   body.innerHTML = h;
@@ -796,7 +807,8 @@ function renderMarks(body) {
   pageFont().catch(() => {});
   $$('[data-snip]', body).forEach(el => {
     const ws = WORDS.get(el.dataset.snip) || [];
-    el.innerHTML = ws.map(w => `<span style="font-family:QHafs">${esc(w.g)}</span>`).join(' ');
+    [...new Set(ws.map(w => w.p))].forEach(p => pageFont(p).catch(() => {}));
+    el.innerHTML = ws.map(w => `<span style="font-family:${fam(w.p)}">${esc(w.g)}</span>`).join('');
   });
   $$('[data-here]', body).forEach(bt => bt.onclick = () => {
     const [s, a] = firstVerseOfPage(curPages()[0]);
@@ -915,14 +927,15 @@ function dialog(html, onAction, onOpen) {
 }
 
 /* ═════════ Hors ligne ═════════ */
-const DATA_CACHE = 'qa-data-v3';
+const DATA_CACHE = 'qa-data-v4';
 const tafCache = id => 'qa-taf-' + id;
 let SIZES = null;
 const DL = { running: false, done: 0, total: 0, bytes: 0 };
 
 function coreList() {
   const L = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'data/trad/rashid.json', 'data/trad/hamidullah.json',
-    'data/tafsir/tailles.json', 'fonts/ui/hafs.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
+    'data/tafsir/tailles.json', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
+  for (const n of new Set([...META.ff, QBSML])) L.push(fontUrl(n));
   return L;
 }
 const tafList = id => Array.from({ length: 114 }, (_, i) => `data/tafsir/${id}/${i + 1}.json`);
@@ -950,7 +963,7 @@ async function fetchAll(cacheName, urls, onStep) {
 
 async function downloadCore() {
   if (DL.running || !('caches' in window)) return;
-  DL.running = true; store.set('core3Started', true);
+  DL.running = true; store.set('core4Started', true);
   try { await navigator.storage?.persist?.(); } catch { /* */ }
   const core = coreList(), tafs = TAFSIRS.filter(t => t.core);
   DL.total = core.length + tafs.length * 114; DL.done = 0;
@@ -963,8 +976,8 @@ async function downloadCore() {
   let failed = await fetchAll(DATA_CACHE, core, prog);
   for (const t of tafs) failed += await fetchAll(tafCache(t.id), tafList(t.id), prog);
   DL.running = false;
-  if (failed) { store.set('core3', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
-  else { store.set('core3', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
+  if (failed) { store.set('core4', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
+  else { store.set('core4', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
   if (!$('#panel').hidden && $('#offBox')) renderOffline($('#offBox'));
 }
 
@@ -996,11 +1009,11 @@ async function deleteTafsir(id) {
 
 async function renderOffline(box) {
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
-  const core = store.get('core3', false), dl = store.get('dl', {});
+  const core = store.get('core4', false), dl = store.get('dl', {});
   let est = '';
   try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
   let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
-    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 20 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 55 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
     ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
     ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
   h += '<div class="sect">Tafsirs supplémentaires</div>';
@@ -1057,7 +1070,7 @@ const ABOUT = `<div class="about">
   <p>Al-Mushaf affiche le Coran page par page selon le Mushaf de Médine, fonctionne sans connexion une fois le téléchargement terminé, et ne contient aucune récitation.</p>
   <div class="sect">Sources</div>
   <ul>
-    <li><b>Texte du Coran</b> : police officielle KFGQPC Uthmanic Script Hafs (v22) du Complexe du Roi Fahd pour l'impression du Noble Coran, avec la mise en page page par page et ligne par ligne de l'édition récente du Mushaf de Médine, tirée du fichier officiel du Complexe.</li>
+    <li><b>Texte du Coran</b> : Mushaf de Médine, édition de 1441 H, calligraphie d'Uthman Taha — polices QCF4 du Complexe du Roi Fahd pour l'impression du Noble Coran (version de police préparée par Ahmad ElGharib), chargées depuis le paquet public <i>quran-qcf4</i> de Mohamad Hajj Rabee, dont viennent aussi les données des pages (licence MIT).</li>
     <li><b>Mot à mot</b> : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française », reproduite sans modification.</li>
     <li><b>Traductions du sens</b> : Rachid Maach ; Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com.</li>
     <li><b>Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm</b> (Markaz Tafsîr lil-Dirâsât al-Qur'âniyya), traduction française — QuranEnc.com.</li>
@@ -1123,8 +1136,8 @@ async function syncOffline(force) {
   syncing = true; lastSync = Date.now();
   try {
     navigator.serviceWorker?.getRegistration().then(r => { r?.update?.().catch(() => {}); navigator.serviceWorker.controller?.postMessage('refresh'); }).catch(() => {});
-    if (!store.get('core3', false)) await downloadCore();
-    if (store.get('core3', false) && S.autoTaf && !navigator.connection?.saveData) {
+    if (!store.get('core4', false)) await downloadCore();
+    if (store.get('core4', false) && S.autoTaf && !navigator.connection?.saveData) {
       const dl = store.get('dl', {}), no = store.get('noauto', []);
       for (const T of TAFSIRS.filter(t => !t.core && !dl[t.id] && !no.includes(t.id))) {
         if (!navigator.onLine) break;
@@ -1163,7 +1176,7 @@ async function installApp() {
 }
 
 function firstRunOffer() {
-  if (store.get('core3', false) || !('caches' in window)) return;
+  if (store.get('core4', false) || !('caches' in window)) return;
   // Ancienne version déjà enregistrée : mise à jour silencieuse des pages
   syncOffline(true);
 }
@@ -1191,7 +1204,7 @@ async function init() {
   {
     const hm = location.hash.match(/^#(\d{1,3}):/);
     const last = store.get('last', 1);
-    if (!hm) [last - 1, last, last + 1, last + 2].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); });
+    if (!hm) loadFont(QBSML).catch(() => {});
   }
   try {
     [META, PAGES] = await Promise.all([getJSON('data/meta.json'), getJSON('data/mushaf.json')]);
@@ -1200,6 +1213,7 @@ async function init() {
     return;
   }
   META.surahs.forEach((su, i) => { VOFF[i + 1] = VOFF[i] + su.v; });
+  { const last = store.get('last', 1); [last, last + 2].forEach(p => { if (p >= 1 && p <= 604) pageFont(p).catch(() => {}); }); }
   buildWords();
   {
     let vb = store.get('vbm', []).sort((x, y) => y.t - x.t);

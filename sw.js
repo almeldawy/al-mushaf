@@ -1,9 +1,9 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v17';
-const DATA = 'qa-data-v3';
+const SHELL = 'qa-shell-v18';
+const DATA = 'qa-data-v4';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
-const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'fonts/ui/hafs.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
+const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -37,6 +37,17 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Polices QCF4 du CDN : servies depuis l'appareil dès qu'elles ont été enregistrées
+  if (url.pathname.includes('/QCF4_')) {
+    e.respondWith((async () => {
+      const hit = await caches.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) { const c = await caches.open(DATA); c.put(req, res.clone()); }
+      return res;
+    })());
+    return;
+  }
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith('/data/version.json')) return; // toujours depuis le réseau
   e.respondWith((async () => {

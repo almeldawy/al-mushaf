@@ -95,7 +95,8 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
   background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
 .sh::before, .sh::after { content: '۞'; position: absolute; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: .5em; font-family: 'Naskh'; }
 .sh::before { right: .6em; } .sh::after { left: .6em; }
-.sh span { font-family: 'Naskh'; font-weight: 700; font-size: .62em; color: var(--ink); }
+.sh span { font-size: .95em; line-height: 1; color: var(--ink); }
+.sh2 { text-align: center; line-height: 1.5; font-size: 1em; color: var(--ink); white-space: nowrap; }
 .pfoot { text-align: left; padding-top: 3px; flex: none; direction: rtl; }
 .pill { display: inline-flex; align-items: center; gap: .5em; font-size: 12.5px; color: var(--muted); border: 1px solid var(--gold); border-radius: 99px; padding: 0 .9em; line-height: 1.7; direction: rtl; }
 .pill i { width: 1px; align-self: stretch; background: var(--gold); margin: 3px 0; }
@@ -165,6 +166,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .wc .g { font-size: 23px; line-height: 1.9; direction: rtl; color: var(--ink); }
 .wc .f { direction: ltr; font-size: 13.5px; color: var(--ink); line-height: 1.3; }
 .wc .n { direction: ltr; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.verse-ar span, .snip.vbm-ar span { unicode-bidi: isolate; display: inline-block; }
 .verse-ar { font-size: 25px; text-align: center; direction: rtl; line-height: 2; margin: 2px 0 12px; }
 .src { font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
 
