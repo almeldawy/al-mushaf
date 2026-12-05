@@ -1,5 +1,5 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v9';
+const SHELL = 'qa-shell-v10';
 const DATA = 'qa-data-v2';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
@@ -38,6 +38,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  if (url.pathname.endsWith('/data/version.json')) return; // toujours depuis le réseau
   e.respondWith((async () => {
     const hit = await caches.match(req, { ignoreSearch: true });
     if (hit) return hit;
@@ -54,4 +55,28 @@ self.addEventListener('fetch', e => {
       throw err;
     }
   })());
+});
+
+/* Mise à jour des données en arrière-plan : si data/version.json change, tous les fichiers JSON
+   déjà enregistrés (Mushaf, traductions, tafsirs) sont re-téléchargés et remplacés. */
+async function refreshData() {
+  let v;
+  try { const r = await fetch('data/version.json', { cache: 'no-store' }); if (!r.ok) return; v = await r.text(); } catch { return; }
+  const meta = await caches.open('qa-meta');
+  const old = await meta.match('version');
+  if (!old) { await meta.put('version', new Response(v)); return; }
+  if ((await old.text()) === v) return;
+  for (const name of await caches.keys()) {
+    if (!name.startsWith('qa-data-') && !name.startsWith('qa-taf-')) continue;
+    const c = await caches.open(name);
+    for (const req of await c.keys()) {
+      if (!req.url.endsWith('.json')) continue;
+      try { const r = await fetch(req.url, { cache: 'reload' }); if (r.ok) await c.put(req, r); } catch { return; }
+    }
+  }
+  await meta.put('version', new Response(v));
+}
+self.addEventListener('message', e => { if (e.data === 'refresh') e.waitUntil(refreshData()); });
+self.addEventListener('periodicsync', e => {
+  if (e.tag === 'maj-coran') e.waitUntil(Promise.all([self.registration.update().catch(() => {}), refreshData()]));
 });

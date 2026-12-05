@@ -29,7 +29,7 @@ const WBW_SRC = 'Mot à mot : Dr Usama Nonnenmacher, « La première traduction 
 const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
 const COLOR_NAMES = { '#c0392b': 'Rouge', '#d68910': 'Orange', '#1f8a5c': 'Vert', '#2471a3': 'Bleu', '#7d3c98': 'Violet' };
 
-const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: false }, store.get('settings', {}));
+const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: false, autoTaf: true }, store.get('settings', {}));
 const saveS = () => store.set('settings', S);
 
 let META, PAGES, VOFF = [0], WORDS, VERSES = null;
@@ -955,25 +955,27 @@ async function downloadCore() {
   if (!$('#panel').hidden && $('#offBox')) renderOffline($('#offBox'));
 }
 
-async function downloadTafsir(id) {
+async function downloadTafsir(id, quiet = false) {
   const T = TAFSIRS.find(t => t.id === id);
   if (!('caches' in window)) return;
-  if (!navigator.onLine) { toast('Connexion nécessaire pour télécharger'); return; }
+  if (!navigator.onLine) { if (!quiet) toast('Connexion nécessaire pour télécharger'); return; }
+  if (!quiet) { const na = store.get('noauto', []); store.set('noauto', na.filter(x => x !== id)); }
   let done = 0;
   const box = $(`[data-tafrow="${id}"] small`);
   const failed = await fetchAll(tafCache(id), tafList(id), () => {
     done++; const pct = Math.floor(done / 114 * 100);
-    toast(`${T.name} : ${pct} %`, 0); $('#toast').className = 'show progress';
+    if (!quiet) { toast(`${T.name} : ${pct} %`, 0); $('#toast').className = 'show progress'; }
     if (box) box.textContent = `Téléchargement… ${pct} %`;
   });
   const dl = store.get('dl', {});
-  if (failed) { delete dl[id]; toast(`${T.name} : téléchargement incomplet, réessayez.`, 4000); }
-  else { dl[id] = true; toast(`${T.name} est disponible hors ligne ✓`, 3000); }
+  if (failed) { delete dl[id]; if (!quiet) toast(`${T.name} : téléchargement incomplet, réessayez.`, 4000); }
+  else { dl[id] = true; if (!quiet) toast(`${T.name} est disponible hors ligne ✓`, 3000); }
   store.set('dl', dl);
   if ($('#offBox')) renderOffline($('#offBox'));
 }
 async function deleteTafsir(id) {
   await caches.delete(tafCache(id));
+  store.set('noauto', [...new Set([...store.get('noauto', []), id])]);
   const dl = store.get('dl', {}); delete dl[id]; store.set('dl', dl);
   [...TAFC.keys()].filter(k => k.startsWith(id + '/')).forEach(k => TAFC.delete(k));
   if ($('#offBox')) renderOffline($('#offBox'));
@@ -985,7 +987,7 @@ async function renderOffline(box) {
   let est = '';
   try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
   let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
-    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 70 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Wi-Fi conseillé.'}</small>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 70 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
     ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
     ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
   h += '<div class="sect">Tafsirs supplémentaires</div>';
@@ -1015,11 +1017,14 @@ function openSettings(tab = 'affichage') {
       <div class="set"><div><b>Double page</b><small>Sur tablette en paysage et ordinateur, afficher deux pages côte à côte.</small></div><button class="switch${S.double ? ' on' : ''}" data-sw="double" aria-label="Double page"></button></div>
       <div class="set"><div><b>Taille du texte</b><small>Traductions et tafsirs.</small></div>${seg('fs', [[15, 'A−'], [17, 'A'], [19, 'A+'], [22, 'A++']], S.fs)}</div>
       <div class="set"><div><b>Garder l'écran allumé</b><small>Pendant la lecture.</small></div><button class="switch${S.wake ? ' on' : ''}" data-sw="wake" aria-label="Écran allumé"></button></div>
+      <div class="set"><div><b>Installer l'application</b><small>Sur l'écran d'accueil d'Android, iPhone, iPad ou ordinateur.</small></div><button class="btn" id="setInstall">${isStandalone() ? 'Installée ✓' : 'Installer'}</button></div>
+      <div class="set"><div><b>Tous les tafsirs hors ligne</b><small>Télécharge automatiquement Ibn Kathîr, al-Baghawî, at-Tabarî et Adwâ' al-Bayân dès qu'il y a du réseau (environ 90 Mo).</small></div><button class="switch${S.autoTaf ? ' on' : ''}" data-sw="autoTaf" aria-label="Tafsirs automatiques"></button></div>
       <div class="sect">Par défaut</div>
       <div class="set"><div><b>Traduction</b></div>${seg('trad', TRADS.map(t => [t.id, t.name]), S.trad)}</div>
       <div class="set"><div><b>Tafsir</b></div></div>${seg('tafsir', TAFSIRS.map(t => [t.id, t.name]), S.tafsir)}`;
     body.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'setInstall') { installApp(); return; }
       const sg = b.closest('[data-set]');
       if (sg) {
         const k = sg.dataset.set; S[k] = k === 'fs' ? +b.dataset.v : b.dataset.v; saveS();
@@ -1030,6 +1035,7 @@ function openSettings(tab = 'affichage') {
         const k = b.dataset.sw; S[k] = !S[k]; saveS(); b.classList.toggle('on', S[k]);
         if (k === 'double') { const p = curPages()[0]; measure(); goPage(p); }
         if (k === 'wake') wake();
+        if (k === 'autoTaf' && S.autoTaf) { store.set('noauto', []); syncOffline(true); }
       }
     };
   });
@@ -1081,25 +1087,78 @@ function setupUI() {
   sl.onchange = () => goPage(+sl.value);
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const p = curPages()[0]; measure(); goPage(p); }, 150); });
-  window.addEventListener('online', () => { if (store.get('core2Started', false) && !store.get('core2', false)) downloadCore(); });
+  window.addEventListener('online', () => syncOffline(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncOffline(); });
+  setInterval(() => syncOffline(), 3 * 3600e3);
+  $('#btnInstall').onclick = installApp;
+  updateInstallUI();
+}
+
+/* ═════════ Synchronisation automatique ═════════
+   Dès qu'il y a du réseau : enregistre le Coran, puis les tafsirs, et applique les mises à jour, sans rien demander. */
+let syncing = false, lastSync = 0;
+async function syncOffline(force) {
+  if (syncing || !navigator.onLine || !('caches' in window)) return;
+  if (!force && Date.now() - lastSync < 30 * 60e3) return;
+  syncing = true; lastSync = Date.now();
+  try {
+    navigator.serviceWorker?.getRegistration().then(r => { r?.update?.().catch(() => {}); navigator.serviceWorker.controller?.postMessage('refresh'); }).catch(() => {});
+    if (!store.get('core2', false)) await downloadCore();
+    if (store.get('core2', false) && S.autoTaf && !navigator.connection?.saveData) {
+      const dl = store.get('dl', {}), no = store.get('noauto', []);
+      for (const T of TAFSIRS.filter(t => !t.core && !dl[t.id] && !no.includes(t.id))) {
+        if (!navigator.onLine) break;
+        await downloadTafsir(T.id, true);
+      }
+      if ($('#offBox')) renderOffline($('#offBox'));
+    }
+  } finally { syncing = false; }
+}
+
+/* ═════════ Installation sur l'écran d'accueil ═════════ */
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateInstallUI(); });
+window.addEventListener('appinstalled', () => { installEvt = null; updateInstallUI(); toast('Application installée ✓', 3000); });
+function updateInstallUI() { $('#btnInstall').hidden = isStandalone(); }
+async function installApp() {
+  if (isStandalone()) { toast('L\'application est déjà installée'); return; }
+  if (installEvt) {
+    installEvt.prompt();
+    try { await installEvt.userChoice; } catch { /* */ }
+    installEvt = null; updateInstallUI(); return;
+  }
+  const ios = isIOS();
+  const share = '<svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+  dialog(`<h3>Installer Al-Mushaf</h3>
+    ${ios ? `<p><b>Sur iPhone et iPad</b> (Safari) :</p>
+      <p>1. Touchez le bouton <b>Partager</b> ${share} en bas de l'écran.<br>2. Choisissez <b>« Sur l'écran d'accueil »</b>.<br>3. Touchez <b>Ajouter</b>.</p>
+      <p class="src">Si vous utilisez Chrome sur iPhone, le bouton Partager se trouve en haut à droite.</p>`
+    : `<p><b>Sur Android</b> (Chrome, Samsung Internet, Edge…) :</p>
+      <p>1. Ouvrez le menu <b>⋮</b> du navigateur.<br>2. Choisissez <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.<br>3. Confirmez.</p>
+      <p><b>Sur ordinateur</b> (Chrome, Edge) : cliquez sur l'icône d'installation à droite de la barre d'adresse.</p>`}
+    <p class="src">Une fois installée, l'appli s'ouvre comme une vraie application, sans barre de navigateur, et fonctionne sans internet.</p>
+    <div class="acts"><button class="btn" data-a="close">Compris</button></div>`, () => true);
 }
 
 function firstRunOffer() {
   if (store.get('core2', false) || !('caches' in window)) return;
   // Ancienne version déjà enregistrée : mise à jour silencieuse des pages
-  if (store.get('core2Started', false) || store.get('core', false)) { if (navigator.onLine) downloadCore(); return; }
-  dialog(`<h3>Lire sans connexion</h3>
-    <p>Pour que le Coran reste lisible partout, même sans réseau, l'appli doit enregistrer sur l'appareil les 604 pages, le mot à mot, les traductions et trois tafsirs (environ 70 Mo).</p>
-    <p class="src">Wi-Fi conseillé. Vous pouvez continuer à lire pendant le téléchargement. Les autres tafsirs se téléchargent un par un dans Réglages → Hors ligne.</p>
-    <div class="acts"><button class="btn ghost" data-a="close">Plus tard</button><button class="btn" data-a="go">Télécharger maintenant</button></div>`,
-    a => { if (a === 'go') downloadCore(); });
+  syncOffline(true);
 }
 
 async function init() {
   applyTheme();
   if ('serviceWorker' in navigator) {
     const hadSW = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(async r => {
+      r.update?.().catch(() => {});
+      try {
+        if ('periodicSync' in r && (await navigator.permissions.query({ name: 'periodic-background-sync' })).state === 'granted')
+          await r.periodicSync.register('maj-coran', { minInterval: 24 * 3600e3 });
+      } catch { /* non pris en charge */ }
+    }).catch(() => {});
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadSW || reloading) return;

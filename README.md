@@ -12,7 +12,7 @@ Lecteur du Coran page par page (Mushaf de Médine), sans récitation, qui foncti
 
 Copier tout le dossier dans un dépôt GitHub et activer GitHub Pages (branche `main`, dossier racine). Ouvrir le site une fois connecté : l'appli propose d'enregistrer le Coran sur l'appareil (environ 70 Mo). Ensuite, tout se lit sans réseau.
 
-Pour publier une nouvelle version de l'appli, changer `qa-shell-v1` en `qa-shell-v2` (etc.) dans `sw.js`.
+Pour publier une nouvelle version de l'appli, augmenter le numéro `qa-shell-vN` dans `sw.js`. Si des fichiers de `data/` (traductions, tafsirs) changent, augmenter aussi le nombre dans `data/version.json` : les appareils les remplaceront tout seuls en arrière-plan.
 
 ## Sources
 
