@@ -755,7 +755,7 @@ function renderMarks(body, filter) {
     h += '<div class="sect">Versets</div><div class="list" id="vbmList">';
     h += vf.map(b => {
       const [s, a] = b.k.split(':').map(Number);
-      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-verse="${b.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${b.k}</b><div class="snip" data-snip="${b.k}"></div></button><button class="ib" data-delvbm="${b.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-verse="${b.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${b.k}</b><div class="snip vbm-ar" data-snip="${b.k}"></div></button><button class="ib" data-delvbm="${b.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
     }).join('') + '</div>';
   }
   if (pf.length) {
@@ -767,10 +767,12 @@ function renderMarks(body, filter) {
   }
   body.innerHTML = h;
   $$('[data-filter]', body).forEach(b => b.onclick = () => renderMarks(body, b.dataset.filter || null));
-  loadTrad(S.trad).then(tr => $$('[data-snip]', body).forEach(el => {
-    const [s, a] = el.dataset.snip.split(':').map(Number); const t = tr[vIndex(s, a)] || '';
-    el.textContent = t.length > 160 ? t.slice(0, 160) + '…' : t;
-  })).catch(() => {});
+  // Texte arabe du verset, avec les caractères exacts du Mushaf
+  $$('[data-snip]', body).forEach(el => {
+    const ws = WORDS.get(el.dataset.snip) || [];
+    [...new Set(ws.map(w => w.p))].forEach(p => pageFont(p).catch(() => {}));
+    el.innerHTML = ws.map(w => `<span style="font-family:p${w.p}">${esc(w.g)}</span>`).join(' ');
+  });
 }
 
 /* Khatma */
