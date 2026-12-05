@@ -1,5 +1,7 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v18';
+const SHELL = 'qa-shell-v19';
+const CDN_MAIN = 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
+const CDN_MIRRORS = [CDN_MAIN, 'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
 const DATA = 'qa-data-v4';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
@@ -40,10 +42,17 @@ self.addEventListener('fetch', e => {
   // Polices QCF4 du CDN : servies depuis l'appareil dès qu'elles ont été enregistrées
   if (url.pathname.includes('/QCF4_')) {
     e.respondWith((async () => {
-      const hit = await caches.match(req, { ignoreSearch: true });
+      // Clé unique (adresse jsDelivr) quel que soit le CDN qui a servi le fichier
+      const file = url.pathname.split('/').pop();
+      const key = CDN_MAIN + file;
+      const hit = await caches.match(req, { ignoreSearch: true }) || await caches.match(key);
       if (hit) return hit;
-      const res = await fetch(req);
-      if (res.ok) { const c = await caches.open(DATA); c.put(req, res.clone()); }
+      let res = null;
+      for (const u of [req.url, ...CDN_MIRRORS.map(m => m + file).filter(u => u !== req.url)]) {
+        try { res = await fetch(u, { mode: 'cors' }); if (res.ok) break; } catch { res = null; }
+      }
+      if (!res) return Response.error();
+      if (res.ok) { const c = await caches.open(DATA); c.put(key, res.clone()); }
       return res;
     })());
     return;

@@ -91,13 +91,18 @@ const FONTS = new Map();
 // Polices du Mushaf de Médine 1441 H (QCF4, calligraphie d'Uthman Taha, Complexe du Roi Fahd).
 // Elles ne sont pas copiées dans l'appli : elles viennent du CDN public du paquet quran-qcf4
 // et restent ensuite enregistrées sur l'appareil (lecture hors ligne).
-const QCF4_CDN = store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/');
+// Deux CDN publics qui servent le même paquet npm (version figée) : si le premier ne répond pas, le second prend le relais.
+const QCF4_MIRRORS = [store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/'),
+  'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
+const QCF4_CDN = QCF4_MIRRORS[0];
 const QBSML = 'QCF4_QBSML';
-const fontUrl = name => QCF4_CDN + name + (name === QBSML ? '.woff2' : '_W.woff2');
+const fontFile = name => name + (name === QBSML ? '.woff2' : '_W.woff2');
+const fontUrl = name => QCF4_CDN + fontFile(name);
+const fontAlts = u => { const f = u.split('/').pop(); return QCF4_MIRRORS.slice(1).map(m => m + f); };
 const fam = p => META.ff[p - 1];
 function loadFont(name) {
   if (!FONTS.has(name)) {
-    const f = new FontFace(name, `url(${fontUrl(name)})`, { display: 'block' });
+    const f = new FontFace(name, QCF4_MIRRORS.map(m => `url(${m + fontFile(name)}) format('woff2')`).join(', '), { display: 'block' });
     const pr = f.load().then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
       .catch(e => { FONTS.delete(name); throw e; });
     FONTS.set(name, pr);
@@ -950,6 +955,9 @@ async function fetchAll(cacheName, urls, onStep) {
         if (!(await c.match(u))) {
           let r;
           for (let k = 0; k < 3; k++) { try { r = await fetch(u, { cache: 'no-cache' }); if (r.ok) break; } catch { r = null; } await sleep(800 * (k + 1)); }
+          if ((!r || !r.ok) && u.includes('/QCF4_')) {
+            for (const alt of fontAlts(u)) { try { r = await fetch(alt); if (r.ok) break; } catch { r = null; } }
+          }
           if (!r || !r.ok) throw new Error('échec');
           await c.put(u, r);
         }
