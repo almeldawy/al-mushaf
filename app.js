@@ -251,8 +251,8 @@ function updateBars() {
   $('#bPage').textContent = ps.length === 2 ? `Pages ${ps[0]}–${ps[1]}` : `Page ${ps[0]}`;
   $('#bJuz').textContent = `Juz' ${juzOf(s, a)}`;
   $('#slider').value = ps[0];
-  const bm = store.get('bookmarks', []);
-  $('#btnBookmark').classList.toggle('on', bm.some(b => ps.includes(b.p)));
+  const here = store.get('vbm', []).find(b => { const w = WORDS.get(b.k); return w && ps.includes(w[0].p); });
+  const bb = $('#btnBookmark'); bb.classList.toggle('on', !!here); bb.style.color = here ? here.c : '';
   store.set('last', ps[0]);
   trackKhatma(ps[ps.length - 1]);
 }
@@ -401,6 +401,17 @@ function bands(cls, colorOf) {
     flush();
   });
 }
+// Un seul marque-page par couleur (comme dans Ayah) : poser une couleur sur un verset la retire de l'ancien verset
+function setVerseMark(k, c) {
+  const old = store.get('vbm', []);
+  const moved = c && old.find(x => x.c === c && x.k !== k);
+  const all = old.filter(x => x.k !== k && x.c !== c);
+  if (c) { all.unshift({ k, c, t: Date.now() }); store.set('lastColor', c); }
+  store.set('vbm', all);
+  paintMarks(); if (V.key) highlight(V.key); updateBars();
+  if (!c) toast('Marque-page retiré');
+  else toast(`Marque-page ${COLOR_NAMES[c].toLowerCase()} ${moved ? 'déplacé ici' : 'posé'}`);
+}
 function paintMarks() {
   const m = new Map(store.get('vbm', []).map(b => [b.k, `color-mix(in srgb, ${b.c} 26%, transparent)`]));
   bands('bmk', k => m.get(k));
@@ -497,10 +508,8 @@ function setupMenu() {
     const b = e.target.closest('button,[data-mt]'); if (!b) return;
     const { s, a, wi } = V;
     if (b.dataset.mc !== undefined) {
-      let all = store.get('vbm', []).filter(x => x.k !== V.key);
-      if (b.dataset.mc && !b.classList.contains('on')) { all.unshift({ k: V.key, c: b.dataset.mc, t: Date.now() }); store.set('lastColor', b.dataset.mc); toast('Verset marqué en ' + COLOR_NAMES[b.dataset.mc].toLowerCase()); }
-      else toast('Marque-page retiré');
-      store.set('vbm', all); paintMarks(); closeMenu();
+      setVerseMark(V.key, b.dataset.mc && !b.classList.contains('on') ? b.dataset.mc : null);
+      closeMenu();
       return;
     }
     if (b.dataset.mt) { closeMenu(true); V.tab = b.dataset.mt; openVerse(s, a, wi); return; }
@@ -537,10 +546,9 @@ function verseMarkDialog() {
     <div class="colors">${COLORS.map(x => `<button data-c="${x}" style="background:${x}" class="${x === c ? 'on' : ''}" aria-label="${COLOR_NAMES[x]}"></button>`).join('')}</div>
     <div class="acts">${ex ? '<button class="btn ghost" data-a="del">Retirer</button>' : ''}<button class="btn ghost" data-a="close">Annuler</button><button class="btn" data-a="ok">Enregistrer</button></div>`,
     a => {
-      all = all.filter(b => b.k !== V.key);
-      if (a === 'ok') { all.unshift({ k: V.key, c, t: Date.now() }); store.set('lastColor', c); toast('Verset marqué en ' + (COLOR_NAMES[c] || '').toLowerCase()); }
-      if (a === 'del') toast('Marque-page retiré');
-      store.set('vbm', all); markChip(); paintMarks(); if (V.key) highlight(V.key);
+      if (a === 'ok') setVerseMark(V.key, c);
+      if (a === 'del') setVerseMark(V.key, null);
+      markChip();
       return true;
     },
     d => { $('.colors', d).onclick = e => { const b = e.target.closest('button'); if (!b) return; c = b.dataset.c; $$('.colors button', d).forEach(x => x.classList.toggle('on', x === b)); }; });
@@ -749,7 +757,7 @@ function renderIndex(tab, body) {
     }
     body.innerHTML = h + '</div>';
   } else if (tab === 'marques') {
-    renderMarks(body, null);
+    renderMarks(body);
   } else if (tab === 'favoris') {
     const st = store.get('stars', []);
     if (!st.length) { body.innerHTML = '<p class="empty">Aucun verset favori.<br>Touchez un verset, puis « Favori ».</p>'; return; }
@@ -765,35 +773,37 @@ function renderIndex(tab, body) {
   } else if (tab === 'khatma') renderKhatma(body);
 }
 
-function renderMarks(body, filter) {
-  const vb = store.get('vbm', []), bm = store.get('bookmarks', []);
-  if (!vb.length && !bm.length) { body.innerHTML = '<p class="empty">Aucun marque-page.<br>Touchez un verset puis « Marque-page » pour le marquer d\'une couleur, ou l\'icône en haut de l\'écran pour marquer la page.</p>'; return; }
-  const used = COLORS.filter(c => vb.some(b => b.c === c) || bm.some(b => b.c === c));
-  let h = `<div class="seg" style="margin:4px 0 6px">${['', ...used].map(c => `<button class="chip${(filter || '') === c ? ' on' : ''}" data-filter="${c}">${c ? `<span class="dot" style="background:${c}"></span>${COLOR_NAMES[c]}` : 'Toutes'}</button>`).join('')}</div>`;
-  const vf = vb.filter(b => !filter || b.c === filter), pf = bm.filter(b => !filter || b.c === filter);
-  if (vf.length) {
-    h += '<div class="sect">Versets</div><div class="list" id="vbmList">';
-    h += vf.map(b => {
+function renderMarks(body) {
+  const vb = store.get('vbm', []);
+  const p0 = curPages()[0];
+  let h = '<p class="src" style="margin:0 4px 6px">Un marque-page par couleur. Pour en poser un, restez appuyé sur un verset et choisissez sa couleur, ou touchez « Ici » pour le placer au début de la page ouverte.</p><div class="list">';
+  for (const c of COLORS) {
+    const b = vb.find(x => x.c === c);
+    if (b) {
       const [s, a] = b.k.split(':').map(Number);
-      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-verse="${b.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${b.k}</b><div class="snip vbm-ar" data-snip="${b.k}"></div></button><button class="ib" data-delvbm="${b.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
-    }).join('') + '</div>';
+      const w = WORDS.get(b.k);
+      h += `<div class="row"><span class="dot" style="background:${c}"></span>
+        <button class="rmain" data-verse="${b.k}" style="text-align:left"><b>${esc(surah(s).tr)} ${b.k}</b><small>${COLOR_NAMES[c]} · page ${w ? w[0].p : surah(s).p}</small><div class="snip vbm-ar" data-snip="${b.k}"></div></button>
+        <button class="chip" data-here="${c}">Ici</button><button class="ib" data-delvbm="${b.k}" aria-label="Retirer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+    } else {
+      h += `<div class="row"><span class="dot" style="background:${c};opacity:.35"></span>
+        <span class="rmain"><b style="color:var(--muted);font-weight:500">${COLOR_NAMES[c]}</b><small>Libre</small></span>
+        <button class="chip" data-here="${c}">Ici (page ${p0})</button></div>`;
+    }
   }
-  if (pf.length) {
-    h += '<div class="sect">Pages</div><div class="list">';
-    h += pf.map(b => {
-      const [s, a] = firstVerseOfPage(b.p); const su = surah(s); const i = bm.indexOf(b);
-      return `<div class="row"><span class="dot" style="background:${b.c}"></span><button class="rmain" data-go="${b.p}" style="text-align:left"><b>Page ${b.p} — ${esc(su.tr)}</b><small>${s}:${a} · ${new Date(b.t).toLocaleDateString('fr-FR')}</small></button><button class="ib" data-delbm="${i}" aria-label="Supprimer"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
-    }).join('') + '</div>';
-  }
-  body.innerHTML = h;
-  $$('[data-filter]', body).forEach(b => b.onclick = () => renderMarks(body, b.dataset.filter || null));
-  // Texte arabe du verset, avec les caractères exacts du Mushaf
+  body.innerHTML = h + '</div>';
+  // Texte arabe du verset, avec la police du Mushaf
+  pageFont().catch(() => {});
   $$('[data-snip]', body).forEach(el => {
     const ws = WORDS.get(el.dataset.snip) || [];
-    [...new Set(ws.map(w => w.p))].forEach(p => pageFont(p).catch(() => {}));
     el.innerHTML = ws.map(w => `<span style="font-family:QHafs">${esc(w.g)}</span>`).join(' ');
   });
+  $$('[data-here]', body).forEach(bt => bt.onclick = () => {
+    const [s, a] = firstVerseOfPage(curPages()[0]);
+    setVerseMark(s + ':' + a, bt.dataset.here); renderMarks(body);
+  });
 }
+function openMarks() { openPanel('Marque-pages', [], 'm', (_, body) => renderMarks(body)); }
 
 /* Khatma */
 function trackKhatma(p) {
@@ -1097,7 +1107,7 @@ function setupUI() {
   $('#titleBtn').onclick = () => openIndex('sourates');
   $('#btnSearch').onclick = openSearch;
   $('#btnSettings').onclick = () => openSettings();
-  $('#btnBookmark').onclick = bookmarkDialog;
+  $('#btnBookmark').onclick = openMarks;
   $('#pClose').onclick = closePanel;
   $('#panelBack').onclick = closePanel;
   $('#pBody').addEventListener('click', e => {
@@ -1105,7 +1115,7 @@ function setupUI() {
     const db = e.target.closest('[data-delbm]'), ds = e.target.closest('[data-delstar]');
     if (db) { const bm = store.get('bookmarks', []); bm.splice(+db.dataset.delbm, 1); store.set('bookmarks', bm); renderIndex('marques', $('#pBody')); updateBars(); return; }
     const dv = e.target.closest('[data-delvbm]');
-    if (dv) { store.set('vbm', store.get('vbm', []).filter(x => x.k !== dv.dataset.delvbm)); renderMarks($('#pBody'), null); paintMarks(); return; }
+    if (dv) { setVerseMark(dv.dataset.delvbm, null); renderMarks($('#pBody')); return; }
     if (ds) { store.set('stars', store.get('stars', []).filter(x => x.k !== ds.dataset.delstar)); renderIndex('favoris', $('#pBody')); return; }
     if (g) { closePanel(); closeSheet(); goPage(+g.dataset.go); }
     if (v) { closePanel(); const [s, a] = v.dataset.verse.split(':').map(Number); goVerse(s, a, true); }
@@ -1209,6 +1219,15 @@ async function init() {
   }
   META.surahs.forEach((su, i) => { VOFF[i + 1] = VOFF[i] + su.v; });
   buildWords();
+  {
+    let vb = store.get('vbm', []).sort((x, y) => y.t - x.t);
+    for (const b of store.get('bookmarks', [])) {
+      if (vb.some(x => x.c === b.c)) continue;
+      const [s, a] = firstVerseOfPage(b.p); vb.push({ k: s + ':' + a, c: b.c, t: b.t });
+    }
+    const seen = new Set(); vb = vb.filter(x => !seen.has(x.c) && seen.add(x.c));
+    store.set('vbm', vb); store.set('bookmarks', []);
+  }
   setupUI(); setupSheet(); setupMenu(); setupGestures();
   measure();
   const hash = location.hash.match(/^#(\d{1,3}):(\d{1,3})$/);
