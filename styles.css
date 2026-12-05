@@ -6,7 +6,7 @@
 :root {
   --bg: #f3efe4; --page: #fbf8f1; --ink: #1c1b18; --muted: #6f6a5e; --line: #e4ddcc;
   --accent: #1f6b57; --accent-ink: #fff; --accent-soft: rgba(31,107,87,.12);
-  --gold: #b08a3e; --hl: rgba(176,138,62,.26); --bar: rgba(251,248,241,.94);
+  --gold: #b08a3e; --ve: #b5761a; --hl: rgba(176,138,62,.26); --bar: rgba(251,248,241,.94);
   --card: #fffdf8; --shadow: 0 10px 40px rgba(40,32,10,.18);
   --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --fs: 17px;
@@ -14,19 +14,19 @@
 }
 :root[data-theme="sepia"] {
   --bg: #e8dcc4; --page: #f4e9d3; --ink: #3b2f1e; --muted: #7a6a52; --line: #dccbaa;
-  --accent: #8a5a24; --accent-soft: rgba(138,90,36,.13); --gold: #9a6d2c; --hl: rgba(154,109,44,.25);
+  --accent: #8a5a24; --accent-soft: rgba(138,90,36,.13); --gold: #9a6d2c; --ve: #a4561c; --hl: rgba(154,109,44,.25);
   --bar: rgba(244,233,211,.95); --card: #f8efdc;
 }
 :root[data-theme="dark"] {
   --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --muted: #9a958a; --line: #262a2d;
-  --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63;
+  --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63; --ve: #e2b04f;
   --hl: rgba(210,174,99,.24); --bar: rgba(20,23,25,.94); --card: #1a1e20; --shadow: 0 10px 40px rgba(0,0,0,.6);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
     --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --muted: #9a958a; --line: #262a2d;
-    --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63;
+    --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63; --ve: #e2b04f;
     --hl: rgba(210,174,99,.24); --bar: rgba(20,23,25,.94); --card: #1a1e20; --shadow: 0 10px 40px rgba(0,0,0,.6);
     color-scheme: dark;
   }
@@ -86,6 +86,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .w { position: relative; z-index: 1; cursor: pointer; border-radius: .18em; padding: 0 .02em; transition: background .15s; }
 .mk { position: absolute; top: 10%; bottom: 6%; border-radius: .22em; pointer-events: none; z-index: 0; margin: 0 -.08em; }
 .mk.selk { background: var(--hl); z-index: 0; }
+.w .ve { font-style: normal; color: var(--ve); }
 .w.press { background: var(--hl); transition: background .3s; }
 .w.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%,60% { background: var(--hl); } 100% { background: transparent; } }
