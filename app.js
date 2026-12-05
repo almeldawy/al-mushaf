@@ -1077,9 +1077,84 @@ async function renderOffline(box) {
   };
 }
 
+/* Motivation : hadiths authentiques et paroles de savants sur le mérite de la lecture du Coran.
+   Chaque texte : titre, texte arabe, traduction française, source. Les paroles des savants sont reproduites telles que publiées. */
+const SAW = '(que la prière d\'Allah et Son salut soient sur lui)';
+const MOTIV = [
+  { sect: 'Hadiths du Prophète ﷺ' },
+  { t: 'Le Coran intercédera pour ses compagnons',
+    ar: 'عَنْ أَبِي أُمَامَةَ الْبَاهِلِيِّ رَضِيَ اللَّهُ عَنْهُ قَالَ: سَمِعْتُ رَسُولَ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ يَقُولُ: «اقْرَءُوا الْقُرْآنَ فَإِنَّهُ يَأْتِي يَوْمَ الْقِيَامَةِ شَفِيعًا لِأَصْحَابِهِ».',
+    fr: `D'après Abû Umâmah Al-Bâhilî (qu'Allah l'agrée) : j'ai entendu le Messager d'Allah ${SAW} dire : « Lisez le Coran, car il viendra le Jour de la Résurrection en intercesseur pour ses compagnons. »`,
+    src: 'Sahîh Muslim (n° 804).' },
+  { t: 'Avec les nobles scribes, ou une double récompense',
+    ar: 'عَنْ عَائِشَةَ رَضِيَ اللَّهُ عَنْهَا عَنِ النَّبِيِّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ: «مَثَلُ الَّذِي يَقْرَأُ الْقُرْآنَ وَهُوَ حَافِظٌ لَهُ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ، وَمَثَلُ الَّذِي يَقْرَأُ وَهُوَ يَتَعَاهَدُهُ وَهُوَ عَلَيْهِ شَدِيدٌ فَلَهُ أَجْرَانِ».',
+    fr: `D'après ʿÂ'ishah (qu'Allah l'agrée), le Prophète ${SAW} a dit : « Celui qui lit le Coran en le connaissant par cœur sera avec les scribes nobles et pieux (les anges). Et celui qui le lit en s'y appliquant avec persévérance alors que cela lui est difficile aura deux récompenses. »`,
+    src: 'Sahîh Al-Bukhârî (n° 4937) ; Sahîh Muslim (n° 798), avec une formulation proche.' },
+  { t: 'Dix bonnes actions pour chaque lettre',
+    ar: 'عَنْ عَبْدِ اللَّهِ بْنِ مَسْعُودٍ رَضِيَ اللَّهُ عَنْهُ قَالَ: قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: «مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ، وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا، لَا أَقُولُ: الم حَرْفٌ، وَلَكِنْ أَلِفٌ حَرْفٌ، وَلَامٌ حَرْفٌ، وَمِيمٌ حَرْفٌ».',
+    fr: `D'après ʿAbdullâh ibn Masʿûd (qu'Allah l'agrée), le Messager d'Allah ${SAW} a dit : « Quiconque lit une lettre du Livre d'Allah obtient par elle une bonne action, et la bonne action vaut dix fois son équivalent. Je ne dis pas que "Alif-Lâm-Mîm" est une lettre ; mais "Alif" est une lettre, "Lâm" est une lettre et "Mîm" est une lettre. »`,
+    src: 'Sunan At-Tirmidhî (n° 2910), qui l\'a jugé hasan sahîh gharîb ; authentifié par Al-Albânî (Sahîh Sunan At-Tirmidhî).' },
+  { t: 'Le meilleur d\'entre vous',
+    ar: 'عَنْ عُثْمَانَ رَضِيَ اللَّهُ عَنْهُ عَنِ النَّبِيِّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ: «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ».',
+    fr: `D'après ʿUthmân (qu'Allah l'agrée), le Prophète ${SAW} a dit : « Le meilleur d'entre vous est celui qui apprend le Coran et l'enseigne. »`,
+    src: 'Sahîh Al-Bukhârî (n° 5027).' },
+  { t: 'Lis et élève-toi',
+    ar: 'عَنْ عَبْدِ اللَّهِ بْنِ عَمْرٍو رَضِيَ اللَّهُ عَنْهُمَا قَالَ: قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: «يُقَالُ لِصَاحِبِ الْقُرْآنِ: اقْرَأْ وَارْتَقِ، وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا».',
+    fr: `D'après ʿAbdullâh ibn ʿAmr (qu'Allah les agrée tous deux), le Messager d'Allah ${SAW} a dit : « On dira au compagnon du Coran : "Lis, élève-toi et psalmodie comme tu psalmodiais dans le bas monde, car ta demeure se trouve au dernier verset que tu liras." »`,
+    src: 'Sunan Abî Dâwûd (n° 1464) ; Sunan At-Tirmidhî (n° 2914), qui l\'a jugé hasan sahîh ; jugé hasan sahîh par Al-Albânî.' },
+  { t: 'Le croyant qui lit le Coran',
+    ar: 'عَنْ أَبِي مُوسَى الْأَشْعَرِيِّ رَضِيَ اللَّهُ عَنْهُ قَالَ: قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: «مَثَلُ الْمُؤْمِنِ الَّذِي يَقْرَأُ الْقُرْآنَ مَثَلُ الْأُتْرُجَّةِ، رِيحُهَا طَيِّبٌ وَطَعْمُهَا طَيِّبٌ».',
+    fr: `D'après Abû Mûsâ Al-Ashʿarî (qu'Allah l'agrée), le Messager d'Allah ${SAW} a dit : « Le croyant qui lit le Coran est comme le cédrat : son parfum est agréable et son goût est agréable. »`,
+    src: 'Sahîh Muslim (n° 797), début du hadith ; Sahîh Al-Bukhârî (n° 5020), avec une formulation proche.' },
+  { t: 'La sérénité, la miséricorde et les anges',
+    ar: 'عَنْ أَبِي هُرَيْرَةَ رَضِيَ اللَّهُ عَنْهُ قَالَ: قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: «وَمَا اجْتَمَعَ قَوْمٌ فِي بَيْتٍ مِنْ بُيُوتِ اللَّهِ يَتْلُونَ كِتَابَ اللَّهِ وَيَتَدَارَسُونَهُ بَيْنَهُمْ إِلَّا نَزَلَتْ عَلَيْهِمُ السَّكِينَةُ، وَغَشِيَتْهُمُ الرَّحْمَةُ، وَحَفَّتْهُمُ الْمَلَائِكَةُ، وَذَكَرَهُمُ اللَّهُ فِيمَنْ عِنْدَهُ».',
+    fr: `D'après Abû Hurayrah (qu'Allah l'agrée), le Messager d'Allah ${SAW} a dit : « Aucun groupe ne se réunit dans l'une des maisons d'Allah pour réciter le Livre d'Allah et l'étudier ensemble sans que la sérénité ne descende sur eux, que la miséricorde ne les recouvre, que les anges ne les entourent et qu'Allah ne les mentionne auprès de ceux qui sont auprès de Lui. »`,
+    src: 'Sahîh Muslim (n° 2699), extrait d\'un hadith plus long.' },
+  { t: 'Élevés par ce Livre',
+    ar: 'عَنْ عُمَرَ بْنِ الْخَطَّابِ رَضِيَ اللَّهُ عَنْهُ أَنَّ النَّبِيَّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ: «إِنَّ اللَّهَ يَرْفَعُ بِهَذَا الْكِتَابِ أَقْوَامًا، وَيَضَعُ بِهِ آخَرِينَ».',
+    fr: `D'après ʿUmar ibn Al-Khattâb (qu'Allah l'agrée), le Prophète ${SAW} a dit : « Certes, Allah élève par ce Livre des gens et en abaisse d'autres. »`,
+    src: 'Sahîh Muslim (n° 817).' },
+  { sect: 'Paroles des savants' },
+  { t: 'Cheikh ʿAbdul-ʿAzîz ibn Bâz — Parmi les meilleurs actes',
+    ar: 'قال الشيخ عبد العزيز بن باز رحمه الله: «قراءة القرآن من أفضل الأعمال، ومن أفضل القربات».',
+    fr: 'Cheikh ʿAbdul-ʿAzîz ibn Bâz (qu\'Allah lui fasse miséricorde) a dit : « La lecture du Coran fait partie des meilleures œuvres et des meilleurs actes par lesquels on se rapproche d\'Allah. »',
+    src: 'Nûr ʿalâ ad-Darb, fatwa « Quel est le mérite de la lecture du Coran et de son apprentissage ? » (site officiel binbaz.org.sa).' },
+  { t: 'Cheikh Ibn Bâz — Celui qui écoute est associé à la récompense',
+    ar: 'قال الشيخ عبد العزيز بن باز رحمه الله: «فأنت على خير عظيم، والمستمع شريك للقارئ بكل حرف حسنة، والحسنة بعشر أمثالها».',
+    fr: 'Cheikh Ibn Bâz (qu\'Allah lui fasse miséricorde), répondant à une personne qui écoute la récitation du Coran, a dit : « Tu es dans un bien immense ; celui qui écoute est l\'associé de celui qui lit : pour chaque lettre une bonne action, et la bonne action vaut dix fois son équivalent. »',
+    src: 'Nûr ʿalâ ad-Darb, fatwa « Le mérite de l\'écoute du Noble Coran » (site officiel binbaz.org.sa).' },
+  { t: 'Cheikh Ibn Bâz — Le but de la lecture',
+    ar: 'قال الشيخ عبد العزيز بن باز رحمه الله: «الأفضل أن يعمل بما هو أصلح لقلبه وأكثر تأثيرًا فيه من القراءة أو الاستماع؛ لأن المقصود من القراءة هو التدبر والفهم للمعنى، والعمل بما يدل عليه كتاب الله».',
+    fr: 'Cheikh Ibn Bâz (qu\'Allah lui fasse miséricorde) a dit : « Le mieux est que chacun fasse, entre la lecture et l\'écoute, ce qui est le plus bénéfique pour son cœur et ce qui l\'influence le plus ; car le but de la lecture est la méditation, la compréhension du sens et la mise en pratique de ce qu\'indique le Livre d\'Allah. »',
+    src: 'Majmûʿ Fatâwâ wa Maqâlât Ibn Bâz (11/364).' },
+  { t: 'Cheikh Muhammad ibn Sâlih Al-ʿUthaymîn — Récompensé, même sans comprendre',
+    ar: 'قال الشيخ محمد بن صالح العثيمين رحمه الله: «فالإنسان مأجور على قراءته سواء أفهم معناه أم لم يفهم .. ولكن لا ينبغي للمؤمن أن يقرأ دون أن يسعى لأن يفهم معناه».',
+    fr: 'Cheikh Muhammad ibn Sâlih Al-ʿUthaymîn (qu\'Allah lui fasse miséricorde) a dit : « L\'homme est récompensé pour sa lecture, qu\'il en comprenne le sens ou non… Mais le croyant ne doit pas lire sans chercher à en comprendre le sens. »',
+    src: 'Liqâ\' al-Bâb al-Maftûh, cité par IslamQA (question n° 4040).' },
+  { t: 'Cheikh Al-ʿUthaymîn — Dix bonnes actions par lettre',
+    ar: 'قال الشيخ محمد بن صالح العثيمين رحمه الله: «أيها الناس: اتقوا الله تعالى، وأكثروا من قراءة القرآن في هذا الشهر يعظم الله لكم بذلك الأجر؛ لأن في كل حرف من القرآن عشر حسنات».',
+    fr: 'Cheikh Al-ʿUthaymîn (qu\'Allah lui fasse miséricorde) a dit dans un sermon de Ramadan : « Ô gens ! Craignez Allah — exalté soit-Il — et lisez abondamment le Coran durant ce mois : Allah augmentera ainsi votre récompense, car pour chaque lettre du Coran il y a dix bonnes actions. »',
+    src: 'Sermon « Fadl qirâ\'at al-Qur\'ân » (Le mérite de la lecture du Coran), khutabaa.com (n° 8393).' },
+  { t: 'Cheikh Sâlih Al-Fawzân — Ramadan, le mois du Coran',
+    ar: 'قال الشيخ صالح بن فوزان الفوزان حفظه الله: «فاختصاص إنزاله في هذا الشهر يقتضي اختصاصه بفضل التلاوة فيه، ولهذا كان النبي صلى الله عليه وسلم يخص هذا الشهر بمزيد من تلاوة القرآن».',
+    fr: `Cheikh Sâlih Al-Fawzân (qu'Allah le préserve) a dit : « Le fait que le Coran ait été révélé précisément en ce mois implique que sa récitation y ait un mérite particulier ; c'est pourquoi le Prophète ${SAW} réservait à ce mois davantage de récitation du Coran. »`,
+    src: 'Sermon sur l\'effort durant les dix dernières nuits de Ramadan, khutabaa.com.' }
+];
+const nbsp = s => s.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+function renderMotiv(body) {
+  const items = MOTIV.filter(x => x.t);
+  const card = (m, cls = '') => `<div class="mot ${cls}"><b class="mt">${esc(m.t)}</b><p class="mar" dir="rtl" lang="ar">${esc(m.ar)}</p><p class="mfr">${esc(nbsp(m.fr))}</p><small class="msrc">Source : ${esc(m.src)}</small></div>`;
+  let i = Math.floor(Math.random() * items.length);
+  let h = `<div class="sect">Rappel</div><div id="motOne">${card(items[i], 'one')}</div><div class="mot-btn"><button class="btn ghost" id="motNext">Un autre rappel</button></div>`;
+  for (const m of MOTIV) h += m.sect ? `<div class="sect">${esc(m.sect)}</div>` : card(m);
+  body.innerHTML = h;
+  $('#motNext', body).onclick = () => { i = (i + 1 + Math.floor(Math.random() * (items.length - 1))) % items.length; $('#motOne', body).innerHTML = card(items[i], 'one'); };
+}
+
 /* Réglages */
 function openSettings(tab = 'affichage') {
-  openPanel('Réglages', [['affichage', 'Affichage'], ['offline', 'Hors ligne'], ['apropos', 'Sources']], tab, (t, body) => {
+  openPanel('Réglages', [['affichage', 'Affichage'], ['motiv', 'Motivation'], ['offline', 'Hors ligne'], ['apropos', 'Sources']], tab, (t, body) => {
+    if (t === 'motiv') { renderMotiv(body); return; }
     if (t === 'offline') { body.innerHTML = '<div id="offBox"></div>'; renderOffline($('#offBox')); return; }
     if (t === 'apropos') { body.innerHTML = ABOUT; return; }
     const seg = (id, opts, val) => `<div class="seg2" data-set="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(val) ? 'on' : ''}">${l}</button>`).join('')}</div>`;

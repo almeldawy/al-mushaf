@@ -254,3 +254,12 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
   .panel { inset: 4vh auto 4vh 50%; transform: translateX(-50%); width: 620px; border-radius: 22px; box-shadow: var(--shadow); }
   .wc { flex-basis: calc(25% - 8px); }
 }
+
+/* ───────── Motivation (réglages) ───────── */
+.mot { background: var(--page); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 12px; }
+.mot.one { border-color: var(--gold); }
+.mot .mt { display: block; font-size: 15px; color: var(--accent); margin-bottom: 8px; }
+.mot .mar { font-family: 'Naskh', serif; font-size: 1.3em; line-height: 2; text-align: right; margin: 0 0 10px; color: var(--ink); }
+.mot .mfr { font-size: 1em; line-height: 1.6; margin: 0 0 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.mot .msrc { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.mot-btn { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
