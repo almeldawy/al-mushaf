@@ -165,10 +165,10 @@ function buildPage(p) {
 }
 
 // Taille du texte identique d'une page à l'autre (comme un vrai mushaf) :
-// largeur de référence = 19,43 em (90 % des pages) ; les pages plus larges sont légèrement réduites.
-const REF_EM = 19.43;
+// largeur de référence = 16,8 em, la ligne la plus large du Mushaf : toutes les pages ont la même taille.
+const REF_EM = 16.8;
 function pageEm(p) {
-  if (p <= 2) return 12.6;
+  if (p <= 2) return 9.8;
   let e = Math.max(REF_EM, META.pw[p - 1]);
   if (R.mode === 2) { const q = p % 2 ? p + 1 : p - 1; if (q > 2 && q <= 604) e = Math.max(e, META.pw[q - 1]); }
   return e;
@@ -891,7 +891,7 @@ function dialog(html, onAction, onOpen) {
 }
 
 /* ═════════ Hors ligne ═════════ */
-const DATA_CACHE = 'qa-data-v1';
+const DATA_CACHE = 'qa-data-v2';
 const tafCache = id => 'qa-taf-' + id;
 let SIZES = null;
 const DL = { running: false, done: 0, total: 0, bytes: 0 };
@@ -927,7 +927,7 @@ async function fetchAll(cacheName, urls, onStep) {
 
 async function downloadCore() {
   if (DL.running || !('caches' in window)) return;
-  DL.running = true; store.set('coreStarted', true);
+  DL.running = true; store.set('core2Started', true);
   try { await navigator.storage?.persist?.(); } catch { /* */ }
   const core = coreList(), tafs = TAFSIRS.filter(t => t.core);
   DL.total = core.length + tafs.length * 114; DL.done = 0;
@@ -940,8 +940,8 @@ async function downloadCore() {
   let failed = await fetchAll(DATA_CACHE, core, prog);
   for (const t of tafs) failed += await fetchAll(tafCache(t.id), tafList(t.id), prog);
   DL.running = false;
-  if (failed) { store.set('core', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
-  else { store.set('core', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
+  if (failed) { store.set('core2', false); toast(`Téléchargement incomplet (${failed} fichier${failed > 1 ? 's' : ''}). Il reprendra à la prochaine connexion.`, 5000); }
+  else { store.set('core2', true); toast('Le Coran est disponible hors ligne ✓', 4000); }
   if (!$('#panel').hidden && $('#offBox')) renderOffline($('#offBox'));
 }
 
@@ -971,11 +971,11 @@ async function deleteTafsir(id) {
 
 async function renderOffline(box) {
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
-  const core = store.get('core', false), dl = store.get('dl', {});
+  const core = store.get('core2', false), dl = store.get('dl', {});
   let est = '';
   try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
   let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
-    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 140 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Wi-Fi conseillé.'}</small>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 70 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Wi-Fi conseillé.'}</small>
     ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
     ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
   h += '<div class="sect">Tafsirs supplémentaires</div>';
@@ -1028,7 +1028,7 @@ const ABOUT = `<div class="about">
   <p>Al-Mushaf affiche le Coran page par page selon le Mushaf de Médine, fonctionne sans connexion une fois le téléchargement terminé, et ne contient aucune récitation.</p>
   <div class="sect">Sources</div>
   <ul>
-    <li><b>Texte du Coran</b> : polices officielles du Complexe du Roi Fahd pour l'impression du Noble Coran (KFGQPC, Mushaf de Médine, police QCF V2) ; mise en page ligne par ligne d'après les données ouvertes <i>mushaf-layout</i>.</li>
+    <li><b>Texte du Coran</b> : polices officielles du Complexe du Roi Fahd pour l'impression du Noble Coran (KFGQPC, Mushaf de Médine, police QCF V1, édition de 1405 H) ; mise en page ligne par ligne d'après les données ouvertes <i>mushaf-layout</i>.</li>
     <li><b>Mot à mot</b> : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française », reproduite sans modification.</li>
     <li><b>Traductions du sens</b> : Rachid Maach ; Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com.</li>
     <li><b>Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm</b> (Markaz Tafsîr lil-Dirâsât al-Qur'âniyya), traduction française — QuranEnc.com.</li>
@@ -1071,14 +1071,15 @@ function setupUI() {
   sl.onchange = () => goPage(+sl.value);
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const p = curPages()[0]; measure(); goPage(p); }, 150); });
-  window.addEventListener('online', () => { if (store.get('coreStarted', false) && !store.get('core', false)) downloadCore(); });
+  window.addEventListener('online', () => { if (store.get('core2Started', false) && !store.get('core2', false)) downloadCore(); });
 }
 
 function firstRunOffer() {
-  if (store.get('core', false) || !('caches' in window)) return;
-  if (store.get('coreStarted', false)) { if (navigator.onLine) downloadCore(); return; }
+  if (store.get('core2', false) || !('caches' in window)) return;
+  // Ancienne version déjà enregistrée : mise à jour silencieuse des pages
+  if (store.get('core2Started', false) || store.get('core', false)) { if (navigator.onLine) downloadCore(); return; }
   dialog(`<h3>Lire sans connexion</h3>
-    <p>Pour que le Coran reste lisible partout, même sans réseau, l'appli doit enregistrer sur l'appareil les 604 pages, le mot à mot, les traductions et trois tafsirs (environ 140 Mo).</p>
+    <p>Pour que le Coran reste lisible partout, même sans réseau, l'appli doit enregistrer sur l'appareil les 604 pages, le mot à mot, les traductions et trois tafsirs (environ 70 Mo).</p>
     <p class="src">Wi-Fi conseillé. Vous pouvez continuer à lire pendant le téléchargement. Les autres tafsirs se téléchargent un par un dans Réglages → Hors ligne.</p>
     <div class="acts"><button class="btn ghost" data-a="close">Plus tard</button><button class="btn" data-a="go">Télécharger maintenant</button></div>`,
     a => { if (a === 'go') downloadCore(); });

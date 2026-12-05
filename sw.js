@@ -1,6 +1,6 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v7';
-const DATA = 'qa-data-v1';
+const SHELL = 'qa-shell-v8';
+const DATA = 'qa-data-v2';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'fonts/p/bsml.woff2', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
@@ -20,7 +20,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k.startsWith('qa-shell-') && k !== SHELL).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => (k.startsWith('qa-shell-') && k !== SHELL) || (k.startsWith('qa-data-') && k !== DATA)).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
