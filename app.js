@@ -317,6 +317,10 @@ function setupGestures() {
     }
   });
   rd.addEventListener('contextmenu', e => e.preventDefault());
+  // Empêche « Toucher pour rechercher » de Chrome (fenêtre Google en bas) : zone focusable + gestionnaire de clic
+  rd.tabIndex = -1;
+  rd.setAttribute('role', 'application');
+  rd.addEventListener('click', e => e.preventDefault());
   rd.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
     const dx = e.clientX - st.x, dy = e.clientY - st.y;
