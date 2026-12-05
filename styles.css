@@ -99,7 +99,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .sh span { font-size: .95em; line-height: 1; color: var(--ink); }
 .sh2 { text-align: center; line-height: 1.5; font-size: 1em; color: var(--ink); white-space: nowrap; }
 .pfoot { text-align: left; padding-top: 3px; flex: none; direction: rtl; }
-.pill { display: inline-flex; align-items: center; gap: .5em; font-size: 12.5px; color: var(--muted); border: 1px solid var(--gold); border-radius: 99px; padding: 0 .9em; line-height: 1.7; direction: rtl; }
+.pill { display: inline-flex; align-items: center; gap: .5em; font-size: 12.5px; color: color-mix(in srgb, var(--ink) 72%, var(--gold)); font-weight: 600; border: 1px solid var(--gold); border-radius: 99px; padding: 0 .9em; line-height: 1.7; direction: rtl; }
 .pill i { width: 1px; align-self: stretch; background: var(--gold); margin: 3px 0; }
 .page.opening .lines { justify-content: center; gap: .35em; }
 .page.opening .line { justify-content: center; gap: .22em; }
