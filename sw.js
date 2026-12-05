@@ -1,5 +1,5 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v16';
+const SHELL = 'qa-shell-v17';
 const DATA = 'qa-data-v3';
 const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];

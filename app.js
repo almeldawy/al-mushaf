@@ -901,24 +901,6 @@ async function runSearch(raw) {
   res.innerHTML = h;
 }
 
-/* Marque-page */
-function bookmarkDialog() {
-  const ps = curPages();
-  let bm = store.get('bookmarks', []);
-  const ex = bm.find(b => ps.includes(b.p));
-  const p = ex ? ex.p : ps[0];
-  let c = ex ? ex.c : COLORS[0];
-  dialog(`<h3>${ex ? 'Modifier le marque-page' : 'Marquer la page ' + p}</h3>
-    <div class="colors">${COLORS.map(x => `<button data-c="${x}" style="background:${x}" class="${x === c ? 'on' : ''}" aria-label="Couleur"></button>`).join('')}</div>
-    <div class="acts">${ex ? '<button class="btn ghost" data-a="del">Supprimer</button>' : ''}<button class="btn ghost" data-a="close">Annuler</button><button class="btn" data-a="ok">Enregistrer</button></div>`,
-    (a, d) => {
-      if (a === 'ok') { bm = bm.filter(b => b.p !== p); bm.unshift({ p, c, t: Date.now() }); store.set('bookmarks', bm); toast('Marque-page enregistré'); }
-      if (a === 'del') { store.set('bookmarks', bm.filter(b => b.p !== p)); toast('Marque-page supprimé'); }
-      updateBars(); return true;
-    },
-    d => { $('.colors', d).onclick = e => { const b = e.target.closest('button'); if (!b) return; c = b.dataset.c; $$('.colors button', d).forEach(x => x.classList.toggle('on', x === b)); }; });
-}
-
 /* Dialogue générique */
 function dialog(html, onAction, onOpen) {
   const d = $('#dialog'); d.innerHTML = html; d.hidden = false; $('#dialogBack').hidden = false; ovOpen();
