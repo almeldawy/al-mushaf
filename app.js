@@ -25,7 +25,6 @@ const TRADS = [
   { id: 'rashid', name: 'Rachid Maach', src: 'Traduction de Rachid Maach — QuranEnc.com' },
   { id: 'hamidullah', name: 'Hamidullah', src: 'Traduction de Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com' }
 ];
-const WBW_SRC = 'Mot à mot : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française ».';
 const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
 const COLOR_NAMES = { '#c0392b': 'Rouge', '#d68910': 'Orange', '#1f8a5c': 'Vert', '#2471a3': 'Bleu', '#7d3c98': 'Violet' };
 
@@ -610,7 +609,7 @@ async function renderWords(body) {
     const g = w.c ? `<div class="g" style="font-family:${fam(w.p)}">${esc(w.c)}</div>` : `<div class="g ar">${esc(w.ar)}</div>`;
     h += `<div class="wc${w.i === V.wi ? ' on' : ''}">${g}<div class="f">${esc(w.fr)}</div></div>`;
   }
-  h += `</div><p class="src">${esc(WBW_SRC)}</p>`;
+  h += `</div>`;
   body.innerHTML = h;
   const on = $('.wc.on', body); if (on) on.scrollIntoView({ block: 'nearest' });
 }
