@@ -639,11 +639,10 @@ async function renderWords(body) {
   let h = `<div class="verse-ar">${full}</div><div class="wbw">`;
   for (const w of ws) {
     const g = w.c ? `<div class="g" style="font-family:${fam(w.p)}">${esc(w.c)}</div>` : `<div class="g ar">${esc(w.ar)}</div>`;
-    h += `<div class="wc${w.i === V.wi ? ' on' : ''}">${g}<div class="f">${esc(w.fr)}</div></div>`;
+    h += `<div class="wc">${g}<div class="f">${esc(w.fr)}</div></div>`;
   }
   h += `</div>`;
   body.innerHTML = h;
-  const on = $('.wc.on', body); if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
 async function loadTrad(id) {
