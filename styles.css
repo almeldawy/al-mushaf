@@ -59,7 +59,12 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 #tSub { font-size: 12px; color: var(--muted); }
 #bPage, #bJuz { white-space: nowrap; min-width: 62px; }
 #bJuz { text-align: right; }
-#slider { flex: 1; accent-color: var(--accent); }
+/* Curseur des pages aux couleurs de l'appli (beige et doré), sans le vert */
+#slider { flex: 1; -webkit-appearance: none; appearance: none; height: 28px; background: transparent; margin: 0; }
+#slider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--line); }
+#slider::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line); }
+#slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--gold); border: 3px solid var(--page); box-shadow: 0 0 0 1px var(--gold); }
+#slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); border: 3px solid var(--page); box-shadow: 0 0 0 1px var(--gold); }
 
 /* ───────── Lecteur ───────── */
 #reader { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
