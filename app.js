@@ -1306,8 +1306,26 @@ function firstRunOffer() {
   syncOffline(true);
 }
 
+/* APK : barres d'Android (heure, réseau… en haut ; boutons en bas) masquées pendant la lecture,
+   affichées en même temps que les barres de l'appli */
+function apkSystemBars() {
+  if (!APK || !window.Capacitor?.nativePromise) return;
+  let last = null;
+  const sync = () => {
+    const vis = !document.body.classList.contains('chrome-off');
+    const light = $('meta[name=theme-color]').content !== '#141719';   // icônes sombres sur fond clair
+    if (vis + '' + light === last) return; last = vis + '' + light;
+    window.Capacitor.nativePromise('SystemUi', 'setVisible', { visible: vis, light })
+    .then(r => { if (r) { document.documentElement.style.setProperty('--sat', (r.top || 0) + 'px'); document.documentElement.style.setProperty('--sab', (r.bottom || 0) + 'px'); } })
+    .catch(() => {});
+  };
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(sync).observe($('meta[name=theme-color]'), { attributes: true });
+  sync();
+}
 async function init() {
   applyTheme();
+  apkSystemBars();
   if (!APK && 'serviceWorker' in navigator) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(async r => {
