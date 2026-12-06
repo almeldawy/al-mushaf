@@ -1310,6 +1310,9 @@ function firstRunOffer() {
    affichées en même temps que les barres de l'appli */
 function apkSystemBars() {
   if (!APK || !window.Capacitor?.nativePromise) return;
+  // La page de lecture occupe tout l'écran ; les barres d'Android passent par-dessus quand elles s'affichent
+  document.documentElement.style.setProperty('--rsat', '0px');
+  document.documentElement.style.setProperty('--rsab', '0px');
   let last = null;
   const sync = () => {
     const vis = !document.body.classList.contains('chrome-off');
