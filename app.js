@@ -144,7 +144,8 @@ const curPages = () => pagesOf(R.cur);
 function measure() {
   const rd = $('#reader'); const W = rd.clientWidth, H = rd.clientHeight;
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  // mêmes marges que la zone de lecture (.slot) : dans l'APK elles valent 0, la page prend tout l'écran
+  probe.style.cssText = 'position:absolute;visibility:hidden;padding-top:var(--rsat, var(--sat));padding-bottom:var(--rsab, var(--sab))';
   document.body.appendChild(probe);
   const ps = getComputedStyle(probe);
   const padV = 8 + (parseFloat(ps.paddingTop) || 0) + (parseFloat(ps.paddingBottom) || 0);
