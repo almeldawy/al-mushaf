@@ -313,8 +313,9 @@ function bounce(dir) {
 /* Gestes : glisser vers la droite = page suivante (sens de lecture arabe) */
 function setupGestures() {
   const rd = $('#reader'), t = $('#track');
-  let st = null, drag = false, lp = null, longDone = false, pressed = [];
-  const unpress = () => { pressed.forEach(w => w.classList.remove('press')); pressed = []; };
+  let st = null, drag = false, lp = null, longDone = false, pressed = false, hl0 = null;
+  // Pendant l'appui : le verset prend directement sa bande continue (la même qu'une fois le menu ouvert)
+  const unpress = () => { if (pressed) { pressed = false; highlight(hl0); } };
   const cancelLong = () => { clearTimeout(lp); lp = null; unpress(); };
   rd.addEventListener('pointerdown', e => {
     if (e.button > 0 || animating) return;
@@ -323,10 +324,10 @@ function setupGestures() {
     if (w) {
       // Appui long sur un verset : ouvre le panneau (marque-page, traduction, tafsir…)
       const k = w.dataset.k;
-      setTimeout(() => { if (st && !drag && lp) { pressed = $$(`#track .w[data-k="${k}"]`); pressed.forEach(x => x.classList.add('press')); } }, 140);
+      setTimeout(() => { if (st && !drag && lp) { hl0 = V._hl; pressed = true; document.body.classList.add('pressing'); highlight(k); setTimeout(() => document.body.classList.remove('pressing'), 400); } }, 140);
       lp = setTimeout(() => {
-        lp = null; unpress();
-        if (!st || drag) return;
+        lp = null; pressed = false;
+        if (!st || drag) { highlight(hl0); return; }
         longDone = true;
         try { navigator.vibrate?.(12); } catch { /* */ }
         const [s, a] = k.split(':').map(Number);

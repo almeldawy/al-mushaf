@@ -1,5 +1,5 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v31';
+const SHELL = 'qa-shell-v32';
 const CDN_MAIN = 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const CDN_MIRRORS = [CDN_MAIN, 'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
 const DATA = 'qa-data-v4';

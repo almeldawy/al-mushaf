@@ -92,7 +92,8 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .mk { position: absolute; top: 10%; bottom: 6%; border-radius: .22em; pointer-events: none; z-index: 0; margin: 0 -.08em; }
 .mk.selk { background: var(--hl); z-index: 0; }
 .w .ve { font-style: normal; color: var(--ve); }
-.w.press { background: var(--hl); transition: background .3s; }
+body.pressing .mk.selk { animation: hlin .3s ease; }
+@keyframes hlin { from { opacity: 0; } }
 .w.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%,60% { background: var(--hl); } 100% { background: transparent; } }
 .basmala { text-align: center; font-size: 1em; line-height: 1.6; }
