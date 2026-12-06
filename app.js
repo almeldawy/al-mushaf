@@ -28,7 +28,9 @@ const TRADS = [
 const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
 const COLOR_NAMES = { '#c0392b': 'Rouge', '#d68910': 'Orange', '#1f8a5c': 'Vert', '#2471a3': 'Bleu', '#7d3c98': 'Violet' };
 
-const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: false, autoTaf: true }, store.get('settings', {}));
+const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: 'mukhtasar', fs: 17, wake: true, autoTaf: true }, store.get('settings', {}));
+// L'écran reste allumé par défaut, y compris pour ceux qui avaient l'ancien réglage (désactivé d'office)
+if (!store.get('wakeOn1', false)) { S.wake = true; store.set('wakeOn1', true); store.set('settings', S); }
 const saveS = () => store.set('settings', S);
 
 let META, PAGES, VOFF = [0], WORDS, VERSES = null;
@@ -1208,12 +1210,17 @@ const ABOUT = `<div class="about">
 /* Écran allumé */
 let wakeLock = null;
 async function wake() {
+  // APK : l'appli Android garde l'écran allumé elle-même
+  if (APK) { try { await window.Capacitor?.nativePromise?.('SystemUi', 'keepAwake', { on: !!S.wake }); } catch { /* */ } return; }
   try {
+    if (S.wake && wakeLock && !wakeLock.released) return;
     if (S.wake && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
     else if (!S.wake && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch { /* non pris en charge */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.wake) wake(); });
+// Certains navigateurs refusent tant qu'on n'a pas touché l'écran : on redemande au premier contact
+document.addEventListener('pointerdown', () => { if (S.wake && !APK && (!wakeLock || wakeLock.released)) wake(); }, { passive: true });
 
 /* ═════════ Démarrage ═════════ */
 function blockTouchToSearch() {
