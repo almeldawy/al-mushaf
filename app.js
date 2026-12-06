@@ -91,7 +91,9 @@ const FONTS = new Map();
 // Elles ne sont pas copiées dans l'appli : elles viennent du CDN public du paquet quran-qcf4
 // et restent ensuite enregistrées sur l'appareil (lecture hors ligne).
 // Deux CDN publics qui servent le même paquet npm (version figée) : si le premier ne répond pas, le second prend le relais.
-const QCF4_MIRRORS = [store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/'),
+// Version APK personnelle (Capacitor) : tout est dans l'application, polices comprises
+const APK = !!window.Capacitor?.isNativePlatform?.();
+const QCF4_MIRRORS = [...(APK ? ['fonts/qcf4/'] : []), store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/'),
   'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
 const QCF4_CDN = QCF4_MIRRORS[0];
 const QBSML = 'QCF4_QBSML';
@@ -1055,6 +1057,7 @@ async function deleteTafsir(id) {
 }
 
 async function renderOffline(box) {
+  if (APK) { box.innerHTML = `<div class="set"><div><b>Tout est dans l'application <span class="ok">· hors ligne ✓</span></b><small>Les 604 pages et leurs polices, le mot à mot, les deux traductions et les sept tafsirs sont inclus dans l'application. Aucune connexion n'est jamais nécessaire.</small></div></div>`; return; }
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
   const core = store.get('core4', false), dl = store.get('dl', {});
   let est = '';
@@ -1253,7 +1256,7 @@ function setupUI() {
    Dès qu'il y a du réseau : enregistre le Coran, puis les tafsirs, et applique les mises à jour, sans rien demander. */
 let syncing = false, lastSync = 0;
 async function syncOffline(force) {
-  if (syncing || !navigator.onLine || !('caches' in window)) return;
+  if (APK || syncing || !navigator.onLine || !('caches' in window)) return;
   if (!force && Date.now() - lastSync < 30 * 60e3) return;
   syncing = true; lastSync = Date.now();
   try {
@@ -1276,7 +1279,7 @@ const isStandalone = () => matchMedia('(display-mode: standalone)').matches || n
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateInstallUI(); });
 window.addEventListener('appinstalled', () => { installEvt = null; updateInstallUI(); toast('Application installée ✓', 3000); });
-function updateInstallUI() { $('#btnInstall').hidden = isStandalone(); }
+function updateInstallUI() { $('#btnInstall').hidden = APK || isStandalone(); }
 async function installApp() {
   if (isStandalone()) { toast('L\'application est déjà installée'); return; }
   if (installEvt) {
@@ -1305,7 +1308,7 @@ function firstRunOffer() {
 
 async function init() {
   applyTheme();
-  if ('serviceWorker' in navigator) {
+  if (!APK && 'serviceWorker' in navigator) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(async r => {
       r.update?.().catch(() => {});
