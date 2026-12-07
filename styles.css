@@ -103,12 +103,9 @@ body.pressing .mk.selk { animation: hlin .3s ease; }
 .w.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%,60% { background: var(--hl); } 100% { background: transparent; } }
 .basmala { text-align: center; font-size: 1em; line-height: 1.6; }
-.sh { display: flex; align-items: center; justify-content: center; margin: 0 2%; height: 1.5em;
-  border: .07em solid var(--gold); border-radius: .3em; position: relative;
-  background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
-.sh::before, .sh::after { content: '۞'; position: absolute; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: .5em; font-family: 'Naskh'; }
-.sh::before { right: .6em; } .sh::after { left: .6em; }
-.sh span { font-size: .95em; line-height: 1; color: var(--qink, var(--ink)); }
+.sh { display: flex; align-items: center; justify-content: center; margin: 0 1%; height: 2.15em; position: relative; }
+.sh .shf { position: absolute; inset: 0; width: 100%; height: 100%; }   /* cadre décoré (SVG aux couleurs du thème) */
+.sh span { position: relative; top: -.07em; font-size: .95em; line-height: 1; color: var(--qink, var(--ink)); }
 .sh2 { text-align: center; line-height: 1.5; font-size: 1em; color: var(--ink); white-space: nowrap; }
 .pfoot { text-align: left; padding: 3px 14px 0; flex: none; direction: ltr; }
 .pfoot.odd { text-align: right; }   /* comme Ayah : page impaire à droite, paire à gauche */
