@@ -465,6 +465,7 @@ function tap() {
 }
 // Colorie le verset entier en bandes continues (espaces entre les mots compris), ligne par ligne
 function bands(cls, colorOf) {
+  refreshLayer();
   $$('#track .page[data-fit] .line').forEach(line => {
     $$('.mk.' + cls, line).forEach(x => x.remove());
     const lr = line.getBoundingClientRect(); if (!lr.width) return;
@@ -510,6 +511,16 @@ function highlight(k) {
   bands('selk', x => k && x === k ? true : null);
 }
 function repaint() { paintMarks(); highlight(V._hl); }
+/* Sur certains Android, l'affichage ne se redessinait pas entièrement après l'ajout des bandes colorées
+   (petits morceaux non coloriés jusqu'au retour dans l'appli) : on force un nouveau rendu de la page */
+let rlT = 0;
+function refreshLayer() {
+  if (rlT) return;
+  rlT = requestAnimationFrame(() => {
+    const t = $('#track'); t.style.willChange = 'transform';
+    requestAnimationFrame(() => { t.style.willChange = ''; rlT = 0; });
+  });
+}
 
 /* Bouton « retour » du téléphone : ferme le menu / panneau ouvert au lieu de quitter l'appli */
 let OV = false, OV_EXPECT = 0;
