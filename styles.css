@@ -6,7 +6,7 @@
 :root {
   /* Marges des barres système (dans l'APK, fixées par l'appli Android) */
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
-  --bg: #f3efe4; --page: #fbf8f1; --ink: #1c1b18; --muted: #6f6a5e; --line: #e4ddcc;
+  --bg: #f3efe4; --page: #fbf8f1; --ink: #1c1b18; --qink: #000; --muted: #6f6a5e; --line: #e4ddcc;
   --accent: #1f6b57; --accent-ink: #fff; --accent-soft: rgba(31,107,87,.12);
   --gold: #b08a3e; --ve: #b5761a; --hl: rgba(176,138,62,.26); --bar: rgba(251,248,241,.94);
   --card: #fffdf8; --shadow: 0 10px 40px rgba(40,32,10,.18);
@@ -15,19 +15,19 @@
   color-scheme: light;
 }
 :root[data-theme="sepia"] {
-  --bg: #e8dcc4; --page: #f4e9d3; --ink: #3b2f1e; --muted: #7a6a52; --line: #dccbaa;
+  --bg: #e8dcc4; --page: #f4e9d3; --ink: #3b2f1e; --qink: #120c05; --muted: #7a6a52; --line: #dccbaa;
   --accent: #8a5a24; --accent-soft: rgba(138,90,36,.13); --gold: #9a6d2c; --ve: #a4561c; --hl: rgba(154,109,44,.25);
   --bar: rgba(244,233,211,.95); --card: #f8efdc;
 }
 :root[data-theme="dark"] {
-  --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --muted: #9a958a; --line: #262a2d;
+  --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --qink: var(--ink); --muted: #9a958a; --line: #262a2d;
   --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63; --ve: #e2b04f;
   --hl: rgba(210,174,99,.24); --bar: rgba(20,23,25,.94); --card: #1a1e20; --shadow: 0 10px 40px rgba(0,0,0,.6);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --muted: #9a958a; --line: #262a2d;
+    --bg: #0d0f10; --page: #141719; --ink: #e9e5da; --qink: var(--ink); --muted: #9a958a; --line: #262a2d;
     --accent: #5fbf9f; --accent-ink: #08140f; --accent-soft: rgba(95,191,159,.14); --gold: #d2ae63; --ve: #e2b04f;
     --hl: rgba(210,174,99,.24); --bar: rgba(20,23,25,.94); --card: #1a1e20; --shadow: 0 10px 40px rgba(0,0,0,.6);
     color-scheme: dark;
@@ -83,7 +83,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .pmeta .ar { font-size: 15px; font-weight: 700; }
 .page .lines { opacity: 0; transition: opacity .18s ease; }
 .page.ready .lines { opacity: 1; }
-.lines { flex: 1; display: flex; flex-direction: column; justify-content: space-around; min-height: 0; direction: rtl; color: var(--ink); }
+.lines { flex: 1; display: flex; flex-direction: column; justify-content: space-around; min-height: 0; direction: rtl; color: var(--qink, var(--ink)); }   /* texte du Coran en noir pur, comme Ayah */
 .line { position: relative; display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1.6; }
 .line.short { justify-content: center; gap: .25em; }
 .line.tight { justify-content: center; gap: 0; transform-origin: center; }
@@ -104,7 +104,7 @@ body.pressing .mk.selk { animation: hlin .3s ease; }
   background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
 .sh::before, .sh::after { content: '۞'; position: absolute; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: .5em; font-family: 'Naskh'; }
 .sh::before { right: .6em; } .sh::after { left: .6em; }
-.sh span { font-size: .95em; line-height: 1; color: var(--ink); }
+.sh span { font-size: .95em; line-height: 1; color: var(--qink, var(--ink)); }
 .sh2 { text-align: center; line-height: 1.5; font-size: 1em; color: var(--ink); white-space: nowrap; }
 .pfoot { text-align: left; padding-top: 3px; flex: none; direction: rtl; }
 .pill { display: inline-flex; align-items: center; gap: .5em; font-size: 12.5px; color: color-mix(in srgb, var(--ink) 72%, var(--gold)); font-weight: 600; border: 1px solid var(--gold); border-radius: 99px; padding: 0 .9em; line-height: 1.7; direction: rtl; }
@@ -177,7 +177,7 @@ body.pressing .mk.selk { animation: hlin .3s ease; }
 .wbw { display: flex; flex-wrap: wrap; gap: 8px; direction: rtl; }
 .wc { flex: 1 1 calc(33% - 8px); min-width: 92px; max-width: 200px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 10px; text-align: center; background: var(--page); }
 .wc.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.wc .g { font-size: 23px; line-height: 1.9; direction: rtl; color: var(--ink); }
+.wc .g { font-size: 23px; line-height: 1.9; direction: rtl; color: var(--qink, var(--ink)); }
 .wc .f { direction: ltr; font-size: 13.5px; color: var(--ink); line-height: 1.3; }
 .wc .n { direction: ltr; font-size: 11px; color: var(--muted); margin-top: 3px; }
 .verse-ar span, .snip.vbm-ar span { unicode-bidi: isolate; display: inline-block; }
