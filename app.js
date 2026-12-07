@@ -643,7 +643,7 @@ function setupMenu() {
     if (b.dataset.ma === 'copy') { await copyText(await verseText()); closeMenu(); return; }
     if (b.dataset.ma === 'share') {
       const t = await verseText();
-      if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* annulé */ } } else copyText(t);
+      shareText(t);
       closeMenu();
     }
   });
@@ -777,7 +777,7 @@ async function renderTafsir(body) {
     }
     if (!txt) h += `<div class="note">Pas de commentaire pour ce verset dans ${esc(T.name)}.</div>`;
     else h += note + `<div class="${T.lang === 'ar' ? 'taf ar' : 'trtext tfr'}">${fmtTafsir(txt)}</div>`;
-    if (!T.core && !dl[T.id]) h += `<div class="note">Ce tafsir n'est pas encore enregistré sur l'appareil. <button class="btn ghost" data-dltaf="${T.id}" style="margin-top:8px">Le télécharger pour le hors-ligne</button></div>`;
+    if (!APK && !T.core && !dl[T.id]) h += `<div class="note">Ce tafsir n'est pas encore enregistré sur l'appareil. <button class="btn ghost" data-dltaf="${T.id}" style="margin-top:8px">Le télécharger pour le hors-ligne</button></div>`;
     h += `<p class="src">${esc(T.name)} — ${esc(T.sub)}</p>`;
   } catch {
     if (key !== V.key) return;
@@ -793,6 +793,12 @@ async function verseText() {
   let t = `${VERSES[i][0]} ﴿${V.a}﴾`;
   try { const tr = await loadTrad(S.trad); t += '\n\n' + tr[i]; } catch { /* */ }
   return t + `\n\n(Sourate ${su.tr} ${V.s}:${V.a})`;
+}
+// Partager : feuille de partage d'Android dans l'APK, du navigateur sinon, copie en dernier recours
+async function shareText(t) {
+  if (APK && window.Capacitor?.nativePromise) { try { await window.Capacitor.nativePromise('SystemUi', 'share', { text: t }); return; } catch { /* */ } }
+  if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* annulé */ } return; }
+  copyText(t);
 }
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); toast('Copié'); }
@@ -819,8 +825,7 @@ function setupSheet() {
   $('#vCopy').onclick = async () => copyText(await verseText());
   $('#vShare').onclick = async () => {
     const t = await verseText();
-    if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* annulé */ } }
-    else copyText(t);
+    shareText(t);
   };
   $('#sbody').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1232,8 +1237,8 @@ function openSettings(tab = 'affichage') {
       <div class="set"><div><b>Double page</b><small>Sur tablette en paysage et ordinateur, afficher deux pages côte à côte.</small></div><button class="switch${S.double ? ' on' : ''}" data-sw="double" aria-label="Double page"></button></div>
       <div class="set"><div><b>Taille du texte</b><small>Traductions et tafsirs.</small></div>${seg('fs', [[15, 'A−'], [17, 'A'], [19, 'A+'], [22, 'A++']], S.fs)}</div>
       <div class="set"><div><b>Garder l'écran allumé</b><small>Pendant la lecture.</small></div><button class="switch${S.wake ? ' on' : ''}" data-sw="wake" aria-label="Écran allumé"></button></div>
-      <div class="set"><div><b>Installer l'application</b><small>Sur l'écran d'accueil d'Android, iPhone, iPad ou ordinateur.</small></div><button class="btn" id="setInstall">${isStandalone() ? 'Installée ✓' : 'Installer'}</button></div>
-      <div class="set"><div><b>Tous les tafsirs hors ligne</b><small>Télécharge automatiquement Ibn Kathîr, al-Baghawî, at-Tabarî et Adwâ' al-Bayân dès qu'il y a du réseau (environ 90 Mo).</small></div><button class="switch${S.autoTaf ? ' on' : ''}" data-sw="autoTaf" aria-label="Tafsirs automatiques"></button></div>
+      ${APK ? '' : `<div class="set"><div><b>Installer l'application</b><small>Sur l'écran d'accueil d'Android, iPhone, iPad ou ordinateur.</small></div><button class="btn" id="setInstall">${isStandalone() ? 'Installée ✓' : 'Installer'}</button></div>`}
+      ${APK ? '' : `<div class="set"><div><b>Tous les tafsirs hors ligne</b><small>Télécharge automatiquement Ibn Kathîr, al-Baghawî, at-Tabarî et Adwâ' al-Bayân dès qu'il y a du réseau (environ 90 Mo).</small></div><button class="switch${S.autoTaf ? ' on' : ''}" data-sw="autoTaf" aria-label="Tafsirs automatiques"></button></div>`}
       <div class="sect">Par défaut</div>
       <div class="set"><div><b>Traduction</b></div>${seg('trad', TRADS.map(t => [t.id, t.name]), S.trad)}</div>
       <div class="set"><div><b>Tafsir</b></div></div>${seg('tafsir', TAFSIRS.map(t => [t.id, t.name]), S.tafsir)}`;
