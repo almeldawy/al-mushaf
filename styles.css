@@ -107,8 +107,10 @@ body.pressing .mk.selk { animation: hlin .3s ease; }
 .w.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%,60% { background: var(--hl); } 100% { background: transparent; } }
 .basmala { text-align: center; font-size: 1em; line-height: 1.6; }
-.sh { display: flex; align-items: center; justify-content: center; margin: 0 1%; height: 2.15em; position: relative; }
-.sh .shf { position: absolute; inset: 0; width: 100%; height: 100%; }   /* cadre décoré (SVG aux couleurs du thème) */
+.sh { display: flex; align-items: center; justify-content: center; margin: 0 1%; height: 2.15em; position: relative;
+  /* cadre sobre, sans dessin : double filet, fond beige — rien de fin qui puisse scintiller */
+  background: var(--ornfill); border: 1.5px solid var(--orn); border-radius: .3em;
+  box-shadow: inset 0 0 0 3px var(--ornfill), inset 0 0 0 4px var(--orn); }
 .sh span { position: relative; top: -.07em; font-size: .95em; line-height: 1; color: var(--qink, var(--ink)); }
 .sh2 { text-align: center; line-height: 1.5; font-size: 1em; color: var(--ink); white-space: nowrap; }
 .pfoot { text-align: left; padding: 3px 14px 0; flex: none; direction: ltr; }

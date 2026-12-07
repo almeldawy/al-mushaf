@@ -169,48 +169,6 @@ const quarterMark = q => ['', '¼ ', '½ ', '¾ '][(q - 1) % 4];
 const JUZ_AR = ['الجزء الأول','الجزء الثاني','الجزء الثالث','الجزء الرابع','الجزء الخامس','الجزء السادس','الجزء السابع','الجزء الثامن','الجزء التاسع','الجزء العاشر',
   'الجزء الحادي عشر','الجزء الثاني عشر','الجزء الثالث عشر','الجزء الرابع عشر','الجزء الخامس عشر','الجزء السادس عشر','الجزء السابع عشر','الجزء الثامن عشر','الجزء التاسع عشر','الجزء العشرون',
   'الجزء الحادي والعشرون','الجزء الثاني والعشرون','الجزء الثالث والعشرون','الجزء الرابع والعشرون','الجزء الخامس والعشرون','الجزء السادس والعشرون','الجزء السابع والعشرون','الجزء الثامن والعشرون','الجزء التاسع والعشرون','الجزء الثلاثون'];
-/* Cadre décoré des titres de sourate (dessin original, aux couleurs du thème) */
-const SH_SVG = (() => {
-  const W = 1050, H = 110, cy = H / 2, o = 'var(--orn)', f = 'var(--ornfill)', pg = 'var(--page)';
-  const rosette = (cx, r) => {
-    let s = `<g transform="translate(${cx} ${cy})">`;
-    // étoile à 8 branches, pétales et cœur
-    s += `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="${f}" stroke="${o}" stroke-width="1.8"/>`;
-    s += `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="${f}" stroke="${o}" stroke-width="1.8" transform="rotate(45)"/>`;
-    s += `<circle r="${r * .86}" fill="none" stroke="${o}" stroke-width="1.6"/>`;
-    for (let i = 0; i < 8; i++) s += `<path d="M0 0 C${r * .32} ${-r * .3} ${r * .26} ${-r * .66} 0 ${-r * .8} C${-r * .26} ${-r * .66} ${-r * .32} ${-r * .3} 0 0Z" fill="${pg}" stroke="${o}" stroke-width="1.7" transform="rotate(${i * 45 + 22.5})"/>`;
-    for (let i = 0; i < 8; i++) s += `<circle cy="${-r * .93}" r="2.8" fill="${o}" transform="rotate(${i * 45})"/>`;
-    s += `<circle r="${r * .22}" fill="${f}" stroke="${o}" stroke-width="1.8"/><circle r="${r * .08}" fill="${o}"/></g>`;
-    return s;
-  };
-  // rinceau : arabesques en S le long de la bande
-  const vine = (x1, x2) => {
-    // rinceau double (deux tiges entrelacées), avec feuilles et vrilles
-    let s = ''; const step = 34;
-    for (let x = x1, k = 0; x + step <= x2 + 0.1; x += step, k++) {
-      for (const up of [1, -1]) {
-        const u = (k % 2 ? 1 : -1) * up;
-        s += `<path d="M${x} ${cy} C${x + 9} ${cy + 30 * u} ${x + 25} ${cy + 30 * u} ${x + step} ${cy}" fill="none" stroke="${o}" stroke-width="2"/>`;
-        s += `<path d="M${x + 17} ${cy + 22.5 * u} c5 ${-7 * u} 13 ${-5 * u} 11 ${3 * u} c-2 ${5 * u} -8 ${3.5 * u} -7.5 ${-1 * u}" fill="none" stroke="${o}" stroke-width="1.7"/>`;
-        s += `<path d="M${x + 9} ${cy + 18 * u} q-6 ${9 * u} -1.5 ${17 * u} q7 ${-4 * u} 1.5 ${-17 * u}z" fill="${o}" opacity=".75"/>`;
-      }
-      s += `<circle cx="${x}" cy="${cy}" r="2.6" fill="${o}"/>`;
-    }
-    return s;
-  };
-  const cart = (x1, x2, t, b) => `M${x1 + 34} ${t} H${x2 - 34} C${x2 - 18} ${t} ${x2 - 16} ${cy - 14} ${x2} ${cy} C${x2 - 16} ${cy + 14} ${x2 - 18} ${b} ${x2 - 34} ${b} H${x1 + 34} C${x1 + 18} ${b} ${x1 + 16} ${cy + 14} ${x1} ${cy} C${x1 + 16} ${cy - 14} ${x1 + 18} ${t} ${x1 + 34} ${t}Z`;
-  const cx1 = 330, cx2 = W - 330;
-  return `<svg class="shf" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`
-    + `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="4" fill="${f}" stroke="${o}" stroke-width="2.6"/>`
-    + `<rect x="9" y="9" width="${W - 18}" height="${H - 18}" fill="none" stroke="${o}" stroke-width="1.6"/>`
-    + vine(136, 136 + 34 * Math.floor((cx1 - 150) / 34)) + vine(W - 136 - 34 * Math.floor((cx1 - 150) / 34), W - 136)
-    + `<rect x="18" y="18" width="${W - 36}" height="${H - 36}" fill="none" stroke="${o}" stroke-width="1.4" opacity=".7"/>`
-    + rosette(76, 30) + rosette(W - 76, 30)
-    + `<path d="${cart(cx1 - 10, cx2 + 10, 8, H - 8)}" fill="${f}" stroke="${o}" stroke-width="1.8"/>`
-    + `<path d="${cart(cx1, cx2, 14, H - 14)}" fill="${pg}" stroke="${o}" stroke-width="2"/>`
-    + `<circle cx="${cx1 - 4}" cy="${cy}" r="3" fill="${o}"/><circle cx="${cx2 + 4}" cy="${cy}" r="3" fill="${o}"/>`
-    + `</svg>`;
-})();
 function buildPage(p) {
   const el = document.createElement('div');
   el.className = 'page' + (p <= 2 ? ' opening' : '');
@@ -219,7 +177,7 @@ function buildPage(p) {
   const q = quarterOf(fs, fa);
   let h = `<div class="pmeta"><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span><span class="ar">${esc(surah(fs).ar)}</span></div><div class="lines" style="font-family:${fam(p)}">`;
   for (const L of PAGES[p - 1]) {
-    if (L.t === 'h') h += `<div class="sh">${SH_SVG}<span style="font-family:${QBSML}">${esc(L.g)}</span></div>`;
+    if (L.t === 'h') h += `<div class="sh"><span style="font-family:${QBSML}">${esc(L.g)}</span></div>`;
     else if (L.t === 'b') h += `<div class="basmala" style="font-family:${L.f}">${esc(L.g)}</div>`;
     else {
       h += '<div class="line">';
