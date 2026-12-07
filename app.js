@@ -175,7 +175,7 @@ function buildPage(p) {
   el.dataset.p = p;
   const [fs, fa] = firstVerseOfPage(p);
   const q = quarterOf(fs, fa);
-  let h = `<div class="pmeta"><span class="ar">${esc(surah(fs).ar)}</span><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span></div><div class="lines" style="font-family:${fam(p)}">`;
+  let h = `<div class="pmeta"><span class="ar">${JUZ_AR[juzOf(fs, fa) - 1]}</span><span class="ar">${esc(surah(fs).ar)}</span></div><div class="lines" style="font-family:${fam(p)}">`;
   for (const L of PAGES[p - 1]) {
     if (L.t === 'h') h += `<div class="sh"><span style="font-family:${QBSML}">${esc(L.g)}</span></div>`;
     else if (L.t === 'b') h += `<div class="basmala" style="font-family:${L.f}">${esc(L.g)}</div>`;
@@ -192,7 +192,7 @@ function buildPage(p) {
       h += '</div>';
     }
   }
-  h += `</div><div class="pfoot"><span class="pill ar">${quarterMark(q)}الحزب ${toAr(Math.ceil(q / 4))}<i></i>${toAr(p)}</span></div>`;
+  h += `</div><div class="pfoot${p % 2 ? ' odd' : ''}"><span class="pill ar">${toAr(p)}</span></div>`;
   el.innerHTML = h;
   el.style.width = R.pw + 'px'; el.style.height = R.ph + 'px';
   return el;
