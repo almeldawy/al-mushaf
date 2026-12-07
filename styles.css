@@ -98,10 +98,8 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
   /* médaillon façon Ayah : fond beige derrière l'ornement */
   background: radial-gradient(ellipse 31% 17% at 55% 57%, var(--ornfill) 97%, transparent 100%); }
 .w .ve.rq { background: none; }
-/* Pas d'épaississement sur la basmala et les titres : sous Windows, les traits très fins de ces glyphes
-   produisaient de longues pointes (bavures horizontales) */
-.basmala, .sh span { -webkit-text-stroke: 0; }
-/* Ordinateur (souris) : aucun épaississement, même sur les versets */
+/* Ordinateur (souris) : aucun épaississement (sous Windows, il causait des bavures sur la basmala) ;
+   smartphone, tablette et APK le gardent partout, basmala et titres compris */
 @media (hover: hover) and (pointer: fine) { .lines { -webkit-text-stroke: 0; } }
 body.pressing .mk.selk { animation: hlin .3s ease; }
 @keyframes hlin { from { opacity: 0; } }
