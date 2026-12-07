@@ -218,7 +218,7 @@ function fitPage(el) {
     const avail = cw * 0.965 / F;     // largeur disponible en em (petite marge de sécurité)
     rows.forEach((r, i) => {
       const w = lw[i]; if (!w || !r.classList.contains('line')) return;
-      if (opening || w < REF_EM * 0.62) r.classList.add('short');
+      if (opening || w < REF_EM * 0.9) r.classList.add('short');   // ligne incomplète (fin de sourate) : centrée, espacement normal, comme Ayah
       else if (w > avail) {
         // resserrement horizontal limité à 12 % ; au-delà, la ligne est aussi un peu réduite
         const k = avail / w, sx = Math.max(k, 0.88), fz = k / sx;
