@@ -156,6 +156,8 @@ function measure() {
   R.mode = (S.double && W >= 900 && W / H >= 1.2) ? 2 : 1;
   if (R.mode === 2) { R.pw = Math.min(W / 2, avH * 0.66); R.ph = avH; }
   else if (W <= avH * 0.75) { R.pw = W; R.ph = avH; }
+  // Écran tactile à l'horizontale (téléphone tourné) : comme Ayah, la page prend toute la largeur et défile verticalement
+  else if (matchMedia('(pointer: coarse)').matches) { R.pw = W; R.ph = Math.max(avH, W / 0.66); }
   else { R.pw = Math.min(W, Math.max(avH * 0.66, 480)); R.ph = Math.max(avH, R.pw / 0.66); }
   R.W = W; R.H = H;
   const key = R.mode + ':' + Math.round(R.pw) + 'x' + Math.round(R.ph);
