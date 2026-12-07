@@ -92,7 +92,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .page, .lines, .line, .w { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #reader:focus, #sbody:focus, #pBody:focus, #vmenu:focus, #dialog:focus { outline: none; }
 .w { position: relative; z-index: 1; cursor: pointer; border-radius: .18em; padding: 0 .02em; transition: background .15s; }
-.mk { position: absolute; top: 10%; bottom: 6%; border-radius: .22em; pointer-events: none; z-index: 0; margin: 0 -.08em; }
+.mk { position: absolute; top: 10%; bottom: 6%; border-radius: .22em; pointer-events: none; z-index: 0; }
 .mk.selk { background: var(--hl); z-index: 0; }
 .w .ve { font-style: normal; color: var(--ve); -webkit-text-stroke: 0;
   /* médaillon façon Ayah : fond beige derrière l'ornement */
@@ -281,3 +281,4 @@ body.pressing .mk.selk { animation: hlin .3s ease; }
 .mot .mfr { font-size: 1em; line-height: 1.6; margin: 0 0 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .mot .msrc { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .mot-btn { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.saw { font-family: 'Naskh', serif; font-size: 1.5em; line-height: 0; text-transform: none; letter-spacing: 0; vertical-align: -.12em; }

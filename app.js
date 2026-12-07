@@ -427,6 +427,9 @@ function setupGestures() {
     st = null; drag = false;
   });
   document.addEventListener('keydown', e => {
+    // Échap ferme aussi la fenêtre de dialogue et le panneau (réglages, index, marque-pages, recherche)
+    if (e.key === 'Escape' && !$('#dialog').hidden) { $('#dialog').hidden = true; $('#dialogBack').hidden = true; ovClosed(); return; }
+    if (e.key === 'Escape' && !$('#panel').hidden) { closePanel(); return; }
     if (e.target.closest('input,textarea') || !$('#panel').hidden || !$('#dialog').hidden) return;
     if (e.key === 'ArrowLeft') step(1);
     else if (e.key === 'ArrowRight') step(-1);
@@ -475,7 +478,8 @@ function bands(cls, colorOf) {
       if (!run) return;
       const d = document.createElement('div');
       d.className = 'mk ' + cls;
-      d.style.left = (run.l - lr.left) / k + 'px'; d.style.width = (run.r - run.l) / k + 'px';
+      // légère marge de chaque côté (0,08 em) pour que la bande déborde un peu des lettres, à gauche comme à droite
+      d.style.left = `calc(${(run.l - lr.left) / k}px - .08em)`; d.style.width = `calc(${(run.r - run.l) / k}px + .16em)`;
       if (run.c) d.style.background = run.c;
       line.insertBefore(d, line.firstChild);
       run = null;
@@ -1210,7 +1214,8 @@ function renderMotiv(body) {
   const card = (m, cls = '') => `<div class="mot ${cls}"><b class="mt">${esc(m.t)}</b><p class="mar" dir="rtl" lang="ar">${esc(m.ar)}</p><p class="mfr">${esc(nbsp(m.fr))}</p><small class="msrc">Source : ${esc(m.src)}</small></div>`;
   let i = Math.floor(Math.random() * items.length);
   let h = `<div class="sect">Rappel</div><div id="motOne">${card(items[i], 'one')}</div><div class="mot-btn"><button class="btn ghost" id="motNext">Un autre rappel</button></div>`;
-  for (const m of MOTIV) h += m.sect ? `<div class="sect">${esc(m.sect)}</div>` : card(m);
+  // ﷺ : la police de l'interface ne l'a pas, on l'affiche avec la police arabe
+  for (const m of MOTIV) h += m.sect ? `<div class="sect">${esc(m.sect).replace('ﷺ', '<span class="saw">ﷺ</span>')}</div>` : card(m);
   body.innerHTML = h;
   $('#motNext', body).onclick = () => { i = (i + 1 + Math.floor(Math.random() * (items.length - 1))) % items.length; $('#motOne', body).innerHTML = card(items[i], 'one'); };
 }
