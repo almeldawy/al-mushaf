@@ -22,8 +22,7 @@ const TAFSIRS = [
   { id: 'adwa', name: 'Adwâ\' al-Bayân', sub: 'Ach-Chinqîtî', lang: 'ar' }
 ];
 const TRADS = [
-  { id: 'rashid', name: 'Rachid Maach', src: 'Traduction de Rachid Maach — QuranEnc.com' },
-  { id: 'hamidullah', name: 'Hamidullah', src: 'Traduction de Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com' }
+  { id: 'rashid', name: 'Rachid Maach', src: 'Traduction de Rachid Maach — QuranEnc.com' }
 ];
 const COLORS = ['#c0392b', '#d68910', '#1f8a5c', '#2471a3', '#7d3c98'];
 const COLOR_NAMES = { '#c0392b': 'Rouge', '#d68910': 'Orange', '#1f8a5c': 'Vert', '#2471a3': 'Bleu', '#7d3c98': 'Violet' };
@@ -32,6 +31,9 @@ const S = Object.assign({ theme: 'auto', double: true, trad: 'rashid', tafsir: '
 // L'écran reste allumé par défaut, y compris pour ceux qui avaient l'ancien réglage (désactivé d'office)
 if (!store.get('wakeOn1', false)) { S.wake = true; store.set('wakeOn1', true); store.set('settings', S); }
 const saveS = () => store.set('settings', S);
+// Traduction choisie qui n'existe plus : on revient à la première ; les fichiers de traduction retirés sont effacés du cache
+if (!TRADS.some(t => t.id === S.trad)) { S.trad = TRADS[0].id; saveS(); }
+try { caches.keys().then(ks => ks.forEach(k => caches.open(k).then(c => c.keys().then(rs => rs.forEach(r => { const m = r.url.match(/\/trad\/([a-z]+)\.json/); if (m && !TRADS.some(t => t.id === m[1])) c.delete(r); }))))); } catch { /* */ }
 
 let META, PAGES, VOFF = [0], WORDS, VERSES = null;
 const TR = {}, TAFC = new Map();
@@ -679,7 +681,7 @@ async function loadTrad(id) {
 }
 async function renderTrad(body) {
   const key = V.key;
-  let h = '<div class="seg">' + TRADS.map(t => `<button class="chip${t.id === S.trad ? ' on' : ''}" data-trad="${t.id}">${esc(t.name)}</button>`).join('') + '</div>';
+  let h = TRADS.length > 1 ? '<div class="seg">' + TRADS.map(t => `<button class="chip${t.id === S.trad ? ' on' : ''}" data-trad="${t.id}">${esc(t.name)}</button>`).join('') + '</div>' : '';
   try {
     const tr = await loadTrad(S.trad);
     if (key !== V.key) return;
@@ -1005,7 +1007,7 @@ let SIZES = null;
 const DL = { running: false, done: 0, total: 0, bytes: 0 };
 
 function coreList() {
-  const L = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'data/trad/rashid.json', 'data/trad/hamidullah.json',
+  const L = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'data/trad/rashid.json',
     'data/tafsir/tailles.json', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
   for (const n of new Set([...META.ff, QBSML])) L.push(fontUrl(n));
   return L;
@@ -1083,13 +1085,13 @@ async function deleteTafsir(id) {
 }
 
 async function renderOffline(box) {
-  if (APK) { box.innerHTML = `<div class="set"><div><b>Tout est dans l'application <span class="ok">· hors ligne ✓</span></b><small>Les 604 pages et leurs polices, le mot à mot, les deux traductions et les sept tafsirs sont inclus dans l'application. Aucune connexion n'est jamais nécessaire.</small></div></div>`; return; }
+  if (APK) { box.innerHTML = `<div class="set"><div><b>Tout est dans l'application <span class="ok">· hors ligne ✓</span></b><small>Les 604 pages et leurs polices, le mot à mot, la traduction et les sept tafsirs sont inclus dans l'application. Aucune connexion n'est jamais nécessaire.</small></div></div>`; return; }
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
   const core = store.get('core4', false), dl = store.get('dl', {});
   let est = '';
   try { const e = await navigator.storage.estimate(); est = `Espace utilisé par l'appli : ${mo(e.usage || 0)}`; } catch { /* */ }
   let h = `<div class="set"><div><b>Coran complet ${core ? '<span class="ok">· hors ligne ✓</span>' : ''}</b>
-    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, les deux traductions et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 55 Mo : les 604 pages, le mot à mot, les traductions et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
+    <small id="coreTxt">${core ? 'Les 604 pages, le mot à mot, la traduction et les tafsirs Al-Mukhtasar, As-Saʿdî et Al-Muyassar sont enregistrés sur l\'appareil.' : DL.running ? 'Téléchargement en cours…' : 'Environ 55 Mo : les 604 pages, le mot à mot, la traduction et trois tafsirs. Le téléchargement se fait tout seul dès qu\'il y a du réseau.'}</small>
     ${!core ? `<div class="bar-p"><i id="coreBar" style="width:${DL.total ? Math.floor(DL.done / DL.total * 100) : 0}%"></i></div>` : ''}</div>
     ${!core ? `<button class="btn" id="coreBtn" ${DL.running ? 'disabled' : ''}>Télécharger</button>` : ''}</div>`;
   h += '<div class="sect">Tafsirs supplémentaires</div>';
@@ -1198,7 +1200,7 @@ function openSettings(tab = 'affichage') {
       ${APK ? '' : `<div class="set"><div><b>Installer l'application</b><small>Sur l'écran d'accueil d'Android, iPhone, iPad ou ordinateur.</small></div><button class="btn" id="setInstall">${isStandalone() ? 'Installée ✓' : 'Installer'}</button></div>`}
       ${APK ? '' : `<div class="set"><div><b>Tous les tafsirs hors ligne</b><small>Télécharge automatiquement Ibn Kathîr, al-Baghawî, at-Tabarî et Adwâ' al-Bayân dès qu'il y a du réseau (environ 90 Mo).</small></div><button class="switch${S.autoTaf ? ' on' : ''}" data-sw="autoTaf" aria-label="Tafsirs automatiques"></button></div>`}
       <div class="sect">Par défaut</div>
-      <div class="set"><div><b>Traduction</b></div>${seg('trad', TRADS.map(t => [t.id, t.name]), S.trad)}</div>
+      ${TRADS.length > 1 ? `<div class="set"><div><b>Traduction</b></div>${seg('trad', TRADS.map(t => [t.id, t.name]), S.trad)}</div>` : ''}
       <div class="set"><div><b>Tafsir</b></div></div>${seg('tafsir', TAFSIRS.map(t => [t.id, t.name]), S.tafsir)}`;
     body.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -1224,7 +1226,7 @@ const ABOUT = `<div class="about">
   <ul>
     <li><b>Texte du Coran</b> : Mushaf de Médine, édition de 1441 H, calligraphie d'Uthman Taha — polices QCF4 du Complexe du Roi Fahd pour l'impression du Noble Coran (version de police préparée par Ahmad ElGharib), chargées depuis le paquet public <i>quran-qcf4</i> de Mohamad Hajj Rabee, dont viennent aussi les données des pages (licence MIT).</li>
     <li><b>Mot à mot</b> : Dr Usama Nonnenmacher, « La première traduction mot à mot du Saint Coran en langue française », reproduite sans modification.</li>
-    <li><b>Traductions du sens</b> : Rachid Maach ; Muhammad Hamidullah, révisée par le Centre Rowwad — QuranEnc.com.</li>
+    <li><b>Traduction du sens</b> : Rachid Maach — QuranEnc.com.</li>
     <li><b>Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm</b> (Markaz Tafsîr lil-Dirâsât al-Qur'âniyya), traduction française — QuranEnc.com.</li>
     <li><b>Tafsirs en arabe</b> : As-Saʿdî, Ibn Kathîr, Al-Muyassar, Al-Baghawî, At-Tabarî, Adwâ' al-Bayân (ach-Chinqîtî) — textes de Quran.com / QUL, via le jeu de données ouvert <i>tafsir_api</i>.</li>
   </ul>
