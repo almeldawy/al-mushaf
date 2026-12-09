@@ -1188,6 +1188,19 @@ function renderMotiv(body) {
 /* Réglages */
 function openSettings(tab = 'affichage') {
   openPanel('Réglages', [['affichage', 'Affichage'], ['motiv', 'Motivation'], ['offline', 'Hors ligne'], ['apropos', 'Sources']], tab, (t, body) => {
+    settingsTab(t, body);
+    body.insertAdjacentHTML('beforeend', versionLine());   // version et date, en bas de chaque onglet
+  });
+}
+/* Version : celle de l'APK dans l'APK, celle de l'appli web sinon */
+function versionLine() {
+  const V = (APK && window.APK_VERSION) || window.APP_VERSION;
+  if (!V) return '';
+  const d = new Date(V.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `<p class="ver">${APK ? 'Application Android' : 'Application web'} · version ${esc(V.n)} · <span style="white-space:nowrap">mise à jour du ${d}</span></p>`;
+}
+function settingsTab(t, body) {
+  {
     if (t === 'motiv') { renderMotiv(body); return; }
     if (t === 'offline') { body.innerHTML = '<div id="offBox"></div>'; renderOffline($('#offBox')); return; }
     if (t === 'apropos') { body.innerHTML = ABOUT; return; }
@@ -1218,7 +1231,7 @@ function openSettings(tab = 'affichage') {
         if (k === 'autoTaf' && S.autoTaf) { store.set('noauto', []); syncOffline(true); }
       }
     };
-  });
+  }
 }
 const ABOUT = `<div class="about">
   <p>Al-Mushaf affiche le Coran page par page selon le Mushaf de Médine, fonctionne sans connexion une fois le téléchargement terminé, et ne contient aucune récitation.</p>

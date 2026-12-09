@@ -1,9 +1,9 @@
 /* Service worker : tout est servi depuis l'appareil dès qu'il a été enregistré. */
-const SHELL = 'qa-shell-v50';
+const SHELL = 'qa-shell-v51';
 const CDN_MAIN = 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const CDN_MIRRORS = [CDN_MAIN, 'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
 const DATA = 'qa-data-v4';
-const SHELL_FILES = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest',
+const SHELL_FILES = ['./', 'index.html', 'version.js', 'app.js', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 const DATA_FILES = ['data/meta.json', 'data/mushaf.json', 'data/versets.json', 'fonts/ui/naskh.woff2', 'fonts/ui/naskh-bold.woff2'];
 
