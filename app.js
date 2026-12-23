@@ -473,7 +473,10 @@ function paintMarks() {
 }
 function highlight(k) {
   V._hl = k;
-  bands('selk', x => k && x === k ? true : null);
+  // Verset avec marque-page : la sélection fonce la couleur du marque-page (pas de doré par-dessus, qui salissait la teinte)
+  const mk = k && store.get('vbm', []).find(b => b.k === k);
+  const sel = mk ? `color-mix(in srgb, ${mk.c} 30%, transparent)` : true;
+  bands('selk', x => k && x === k ? sel : null);
 }
 function repaint() { paintMarks(); highlight(V._hl); }
 /* Sur certains Android, l'affichage ne se redessinait pas entièrement après l'ajout des bandes colorées :
