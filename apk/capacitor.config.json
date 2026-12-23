@@ -1,0 +1,9 @@
+{
+  "appId": "fr.almeldawy.mushaf",
+  "appName": "Al-Mushaf",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "disable",
+    "backgroundColor": "#fbf8f1"
+  }
+}

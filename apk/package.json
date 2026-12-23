@@ -1,0 +1,11 @@
+{
+  "name": "al-mushaf-apk-public",
+  "private": true,
+  "version": "1.0.0",
+  "description": "APK publique d'Al-Mushaf (polices du Mushaf téléchargées une fois au premier lancement)",
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  }
+}

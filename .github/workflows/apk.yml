@@ -1,0 +1,131 @@
+name: Construire l'APK publique
+
+# APK publique : les polices du Mushaf (QCF4) ne sont PAS incluses (leur licence l'interdit).
+# Elles sont téléchargées une seule fois au premier lancement, puis gardées dans l'appli (hors ligne ensuite).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apk
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Clé de signature (secrets du dépôt)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::Secrets KEYSTORE_B64 et KEYSTORE_PASS absents : ajoutez-les dans Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          keytool -list -keystore release.keystore -storepass "$KEYSTORE_PASS" -alias almushaf > /dev/null
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Copier l'appli web (sans les polices sous licence)
+        run: |
+          mkdir -p www
+          cd ..
+          tar --exclude=./apk --exclude=./.git --exclude=./.github --exclude=./README.md --exclude=./sw.js -cf - . | tar -xf - -C apk/www
+          cd apk
+          test ! -d www/fonts/qcf4
+          echo "window.APK_VERSION = { n: '1.${{ github.run_number }}', date: '$(TZ=Europe/Paris date +%F)', fonts: 'cdn' };" >> www/version.js
+          tail -2 www/version.js
+          du -sh www
+
+      - name: Installer Capacitor
+        run: npm install --no-audit --no-fund
+
+      - name: Créer le projet Android
+        run: npx cap add android
+
+      - name: Icônes, code natif, permission de vibration et numéro de version
+        run: |
+          RES=android/app/src/main/res
+          cp -r android-res/* $RES/
+          cp android-src/*.java android/app/src/main/java/fr/almeldawy/mushaf/
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />|' android/app/src/main/AndroidManifest.xml
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: Signature fixe (mises à jour possibles sans désinstaller)
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  fixe {
+                      storeFile rootProject.file('../release.keystore')
+                      storePassword System.getenv('KEYSTORE_PASS')
+                      keyAlias 'almushaf'
+                      keyPassword System.getenv('KEYSTORE_PASS')
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.fixe; minifyEnabled false }
+              }
+          }
+          GRADLE
+
+      - name: Compiler l'APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && break
+            if [ $i = 3 ]; then exit 1; fi
+            echo "Échec (tentative $i), nouvel essai dans 60 s…"; sleep 60
+          done
+          cp app/build/outputs/apk/release/app-release.apk ../Al-Mushaf.apk
+
+      - name: Vérifier l'APK (aucune police sous licence, bonne signature)
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          ls -lh Al-Mushaf.apk
+          N=$(unzip -l Al-Mushaf.apk | grep -ci 'qcf4' || true)
+          echo "Fichiers QCF4 dans l'APK : $N"
+          test "$N" = 0
+          test "$(unzip -l Al-Mushaf.apk | grep -c 'assets/public/data/tafsir/')" -gt 0
+          ATTENDU=$(keytool -list -v -keystore release.keystore -storepass "$KEYSTORE_PASS" | grep 'SHA256:' | head -1 | awk '{print $2}')
+          OBTENU=$(keytool -printcert -jarfile Al-Mushaf.apk | grep 'SHA256:' | head -1 | awk '{print $2}')
+          echo "Signature : $OBTENU"
+          test "$ATTENDU" = "$OBTENU"
+          rm -f release.keystore
+
+      - name: Publier l'APK (lien direct, toujours la dernière version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-1.${{ github.run_number }}" Al-Mushaf.apk \
+            --repo "${{ github.repository }}" \
+            --title "Al-Mushaf 1.${{ github.run_number }} (APK)" \
+            --notes "$(git log -1 --pretty=%s)" --latest

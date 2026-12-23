@@ -97,7 +97,9 @@ const FONTS = new Map();
 // Deux CDN publics qui servent le même paquet npm (version figée) : si le premier ne répond pas, le second prend le relais.
 // Version APK personnelle (Capacitor) : tout est dans l'application, polices comprises
 const APK = !!window.Capacitor?.isNativePlatform?.();
-const QCF4_MIRRORS = [...(APK ? ['fonts/qcf4/'] : []), store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/'),
+// APK publique : les polices ne sont pas incluses (licence) ; téléchargées une fois depuis le CDN puis gardées dans l'appli
+const APK_CDN = APK && window.APK_VERSION?.fonts === 'cdn';
+const QCF4_MIRRORS = [...(APK && !APK_CDN ? ['fonts/qcf4/'] : []), store.get('cdn', 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/'),
   'https://unpkg.com/quran-qcf4@1.1.0/fonts-woff2/'];
 const QCF4_CDN = QCF4_MIRRORS[0];
 const QBSML = 'QCF4_QBSML';
@@ -105,10 +107,23 @@ const fontFile = name => name + (name === QBSML ? '.woff2' : '_W.woff2');
 const fontUrl = name => QCF4_CDN + fontFile(name);
 const fontAlts = u => { const f = u.split('/').pop(); return QCF4_MIRRORS.slice(1).map(m => m + f); };
 const fam = p => META.ff[p - 1];
+const FONT_CACHE = 'qa-fonts-apk';
+// APK publique : police lue dans le stockage de l'appli, sinon téléchargée (CDN puis secours) et enregistrée
+async function fontBuffer(name) {
+  const key = QCF4_CDN + fontFile(name);
+  const c = await caches.open(FONT_CACHE);
+  let r = await c.match(key);
+  if (!r) {
+    for (const m of QCF4_MIRRORS) { try { const x = await fetch(m + fontFile(name)); if (x.ok) { r = x; break; } } catch { /* réseau absent */ } }
+    if (!r) throw new Error('police indisponible');
+    await c.put(key, r.clone());
+  }
+  return r.arrayBuffer();
+}
 function loadFont(name) {
   if (!FONTS.has(name)) {
-    const f = new FontFace(name, QCF4_MIRRORS.map(m => `url(${m + fontFile(name)}) format('woff2')`).join(', '), { display: 'block' });
-    const pr = f.load().then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
+    const pr = (APK_CDN ? fontBuffer(name).then(buf => new FontFace(name, buf, { display: 'block' }).load())
+      : new FontFace(name, QCF4_MIRRORS.map(m => `url(${m + fontFile(name)}) format('woff2')`).join(', '), { display: 'block' }).load()).then(ff => { document.fonts.add(ff); pr.done = true; return ff; })
       .catch(e => { FONTS.delete(name); throw e; });
     FONTS.set(name, pr);
   }
@@ -1088,6 +1103,11 @@ async function deleteTafsir(id) {
 }
 
 async function renderOffline(box) {
+  if (APK_CDN) {
+    const n = await apkFontsCount(), all = apkFontNames().length, ok = n >= all;
+    box.innerHTML = `<div class="set"><div><b>Polices du Mushaf ${ok ? '<span class="ok">· hors ligne ✓</span>' : ''}</b><small>${ok ? `Les ${all} polices sont enregistrées. Avec le texte, le mot à mot, la traduction et les sept tafsirs inclus dans l'application, tout fonctionne sans connexion.` : `${n} sur ${all} enregistrées. Elles se téléchargent une seule fois (environ 36 Mo) dès qu'il y a du réseau ; ensuite tout fonctionne sans connexion.`}</small></div></div>`;
+    return;
+  }
   if (APK) { box.innerHTML = `<div class="set"><div><b>Tout est dans l'application <span class="ok">· hors ligne ✓</span></b><small>Les 604 pages et leurs polices, le mot à mot, la traduction et les sept tafsirs sont inclus dans l'application. Aucune connexion n'est jamais nécessaire.</small></div></div>`; return; }
   if (!SIZES) { try { SIZES = await getJSON('data/tafsir/tailles.json'); } catch { SIZES = {}; } }
   const core = store.get('core4', false), dl = store.get('dl', {});
@@ -1305,8 +1325,28 @@ function setupUI() {
 /* ═════════ Synchronisation automatique ═════════
    Dès qu'il y a du réseau : enregistre le Coran, puis les tafsirs, et applique les mises à jour, sans rien demander. */
 let syncing = false, lastSync = 0;
+const apkFontNames = () => [...new Set([...(META?.ff || []), QBSML, 'QCF4_Hafs_01'])];
+async function apkFontsCount() {
+  try { const c = await caches.open(FONT_CACHE); const ks = new Set((await c.keys()).map(r => r.url)); return apkFontNames().filter(n => ks.has(QCF4_CDN + fontFile(n))).length; } catch { return 0; }
+}
+let apkSyncing = false;
+async function apkFontsSync() {
+  if (apkSyncing || !META) return;
+  const names = apkFontNames();
+  if (await apkFontsCount() >= names.length) return;
+  if (!navigator.onLine) { toast('Connectez-vous une fois à internet : les polices du Mushaf (36 Mo) se téléchargent puis restent dans l\'appli.', 6000); return; }
+  apkSyncing = true;
+  try {
+    let done = 0;
+    const queue = [...names];
+    const worker = async () => { while (queue.length) { const n = queue.shift(); try { await fontBuffer(n); } catch { /* réessai plus tard */ } done++; if (done % 6 === 0) toast(`Téléchargement des polices… ${done}/${names.length}`, 0); } };
+    await Promise.all([worker(), worker(), worker()]);
+    toast(await apkFontsCount() >= names.length ? 'Le Coran est disponible hors ligne ✓' : 'Polices incomplètes : nouvel essai au prochain réseau', 3000);
+  } finally { apkSyncing = false; }
+}
 async function syncOffline(force) {
-  if (APK || syncing || !navigator.onLine || !('caches' in window)) return;
+  if (APK) { if (APK_CDN) apkFontsSync(); return; }
+  if (syncing || !navigator.onLine || !('caches' in window)) return;
   if (!force && Date.now() - lastSync < 30 * 60e3) return;
   syncing = true; lastSync = Date.now();
   try {

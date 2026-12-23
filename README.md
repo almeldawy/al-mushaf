@@ -22,3 +22,11 @@ Pour publier une nouvelle version de l'appli, augmenter le numéro `qa-shell-vN`
 - Al-Mukhtasar fî Tafsîr al-Qur'ân al-Karîm, traduction française — QuranEnc.com.
 - Tafsirs arabes : Quran.com / QUL, via github.com/spa5k/tafsir_api.
 - Métadonnées (juz', hizb) : quran-meta (licence MIT).
+
+## APK Android
+
+Une APK publique est construite automatiquement à chaque mise à jour (dossier `apk/`) :
+<https://github.com/almeldawy/al-mushaf/releases/latest/download/Al-Mushaf.apk>
+
+Les polices du Mushaf ne sont pas incluses dans l'APK (licence) : elles sont téléchargées une seule fois
+au premier lancement (≈ 36 Mo, connexion nécessaire), puis tout fonctionne hors ligne.
