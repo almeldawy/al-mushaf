@@ -483,14 +483,14 @@ function setVerseMark(k, c) {
   else toast(`Marque-page ${COLOR_NAMES[c].toLowerCase()} ${moved ? 'déplacé ici' : 'posé'}`);
 }
 function paintMarks() {
-  const m = new Map(store.get('vbm', []).map(b => [b.k, `color-mix(in srgb, ${b.c} 26%, transparent)`]));
+  const m = new Map(store.get('vbm', []).map(b => [b.k, `color-mix(in srgb, ${b.c} 48%, transparent)`]));
   bands('bmk', k => m.get(k));
 }
 function highlight(k) {
   V._hl = k;
-  // Verset avec marque-page : la sélection fonce la couleur du marque-page (pas de doré par-dessus, qui salissait la teinte)
+  // Marque-page : teinte soutenue (48 %) ; à la sélection, on la fonce encore un peu (pas de doré par-dessus, qui salissait la teinte)
   const mk = k && store.get('vbm', []).find(b => b.k === k);
-  const sel = mk ? `color-mix(in srgb, ${mk.c} 30%, transparent)` : true;
+  const sel = mk ? `color-mix(in srgb, ${mk.c} 22%, transparent)` : true;
   bands('selk', x => k && x === k ? sel : null);
 }
 function repaint() { paintMarks(); highlight(V._hl); }
