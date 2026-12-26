@@ -203,7 +203,7 @@ function buildPage(p) {
         // Séparateur de verset (avant le mot, ordre des glyphes inversé) et signe de quart (après) en couleur
         let inner = esc(g);
         const i = c ? g.indexOf(c) : -1;
-        if (c && g !== c && i >= 0) inner = (i ? `<i class="ve">${esc(g.slice(0, i))}</i>` : '') + esc(c) + (i + c.length < g.length ? `<i class="ve rq">${esc(g.slice(i + c.length))}</i>` : '');
+        if (c && g !== c && i >= 0) inner = (i === 2 ? `<i class="ve">${esc(g[0])}</i><i class="ve sj">${esc(g[1])}</i>` : i ? `<i class="ve">${esc(g.slice(0, i))}</i>` : '') + esc(c) + (i + c.length < g.length ? `<i class="ve rq">${esc(g.slice(i + c.length))}</i>` : '');
         h += `<span class="w" data-k="${k}" data-i="${loc.slice(loc.lastIndexOf(':') + 1)}">${inner}</span>`;
       }
       h += '</div>';

@@ -97,7 +97,7 @@ body.chrome-off #bottombar { transform: translateY(110%); opacity: 0; pointer-ev
 .w .ve { font-style: normal; color: var(--ve); -webkit-text-stroke: 0;
   /* médaillon façon Ayah : fond beige derrière l'ornement */
   background: radial-gradient(ellipse 31% 17% at 55% 57%, var(--ornfill) 97%, transparent 100%); }
-.w .ve.rq { background: none; }
+.w .ve.rq, .w .ve.sj { background: none; }   /* signe de quart, signe de prosternation : sans médaillon */
 .line.rp { outline: 1px solid transparent; }   /* force le redessin de la ligne */
 /* Ordinateur (souris) : aucun épaississement (sous Windows, il causait des bavures sur la basmala) ;
    smartphone, tablette et APK le gardent partout, basmala et titres compris */
